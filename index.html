@@ -825,6 +825,18 @@
       const task = saveQueue.catch(() => {}).then(async () => {
         // 큐가 실행될 때 가장 최신 스냅샷을 전송합니다.
         const body = localStorage.getItem(PENDING_SAVE_KEY) || snapshot;
+        const outgoing = JSON.parse(body);
+        // 전체 초기화 이후 오래된 탭이 예전 데이터를 서버에 되살리는 것을 차단합니다.
+        const currentRes = await fetch(ep);
+        if (!currentRes.ok) throw new Error(`Firebase 확인 응답 ${currentRes.status}`);
+        const currentRemote = await currentRes.json();
+        if (Number(currentRemote?._resetAt || 0) > Number(outgoing?._resetAt || 0)) {
+          localStorage.removeItem(PENDING_SAVE_KEY);
+          state = currentRemote;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderSeats(); renderPlayers(); refreshCharacterSelect();
+          return true;
+        }
         const res = await fetch(ep, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -860,6 +872,16 @@
       const pending = localStorage.getItem(PENDING_SAVE_KEY);
       if (!ep || !pending) return !pending;
       try {
+        const pendingState = JSON.parse(pending);
+        const currentRes = await fetch(ep);
+        if (!currentRes.ok) throw new Error(`Firebase 확인 응답 ${currentRes.status}`);
+        const currentRemote = await currentRes.json();
+        if (Number(currentRemote?._resetAt || 0) > Number(pendingState?._resetAt || 0)) {
+          localStorage.removeItem(PENDING_SAVE_KEY);
+          state = currentRemote;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        }
         const res = await fetch(ep, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -899,26 +921,32 @@
             Date.now() - lastLocalSaveAt < 20000) return;
         if (data && typeof data === 'object') {
           const myLocal = state.players[myId];
-          const localSeats = { ...state.seats };
+          const localResetAt = Number(state._resetAt || 0);
+          const remoteResetAt = Number(data._resetAt || 0);
+          const remoteWasResetAfterLocal = remoteResetAt > localResetAt;
+          const localSeats = remoteWasResetAfterLocal ? {} : { ...state.seats };
           const mergedSeats = { ...(data.seats || {}) };
           let mergedLocal = false;
-          // 이 브라우저에서 배정된 좌석은 서버 응답이 빈 값이어도 유지합니다.
-          Object.entries(localSeats).forEach(([seatId, localSeat]) => {
-            if (localSeat?.ownerId && (!mergedSeats[seatId]?.ownerId ||
-                mergedSeats[seatId].ownerId === localSeat.ownerId)) {
-              mergedSeats[seatId] = localSeat;
-              mergedLocal = true;
-            }
-          });
+          // 서버 초기화 시점보다 오래된 로컬 좌석은 절대로 되살리지 않습니다.
+          if (!remoteWasResetAfterLocal) {
+            Object.entries(localSeats).forEach(([seatId, localSeat]) => {
+              if (localSeat?.ownerId && (!mergedSeats[seatId]?.ownerId ||
+                  mergedSeats[seatId].ownerId === localSeat.ownerId)) {
+                mergedSeats[seatId] = localSeat;
+                mergedLocal = true;
+              }
+            });
+          }
           state.seats = mergedSeats;
           state.players = { ...(data.players || {}) };
-          if (localStorage.getItem(MY_DELETED_KEY) !== '1' && myLocal) {
+          if (!remoteWasResetAfterLocal && localStorage.getItem(MY_DELETED_KEY) !== '1' && myLocal) {
             state.players[myId] = { ...state.players[myId], ...myLocal, clientId: myId };
           }
           Object.keys(state.players).forEach(pid => {
             if (pid !== myId && state.players[pid]?.clientId === myId) delete state.players[pid];
           });
           if (state.players[myId]) state.players[myId].clientId = myId;
+          state._resetAt = remoteResetAt;
           ensureSeats();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           renderSeats();
@@ -1463,7 +1491,7 @@
       if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
       try { await saveQueue.catch(() => {}); } catch (_) {}
 
-      const cleanState = { seats: {}, players: {} };
+      const cleanState = { _resetAt: Date.now(), seats: {}, players: {} };
       seatMeta.forEach(m => {
         cleanState.seats[m.id] = {
           faction: m.group === 'guest' ? 'huashan' : 'tang',
@@ -1482,6 +1510,13 @@
             body: JSON.stringify(cleanState)
           });
           if (!response.ok) throw new Error('서버가 초기화 요청을 거부했습니다.');
+          const verifyReset = await fetch(ep);
+          if (!verifyReset.ok) throw new Error('서버 초기화 확인에 실패했습니다.');
+          const verifiedState = await verifyReset.json();
+          if (Number(verifiedState?._resetAt || 0) !== cleanState._resetAt ||
+              Object.values(verifiedState?.seats || {}).some(seat => seat?.ownerId)) {
+            throw new Error('서버에 이전 좌석 정보가 남아 있습니다.');
+          }
           serverOk = true;
         } catch (err) {
           console.error('전체 초기화 서버 전송 실패:', err);
