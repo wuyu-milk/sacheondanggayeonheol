@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>四川唐門 · 사천당가 야연(夜宴) — 원탁 연회장</title>
+  <title>四川唐門 · 사천당가 야연(夜宴) — 일자형 연회장</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -155,6 +155,30 @@
       padding: 3px 14px;
       border-radius: 999px;
       pointer-events: none;
+    }
+
+    .long-table {
+      position: absolute;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #c13a32 0%, #8f1a1a 48%, #641010 100%);
+      border: 4px solid var(--gold);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.58), inset 0 0 24px rgba(255,220,160,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .long-table::after {
+      content: attr(data-title);
+      color: var(--gold-light);
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 5px;
+      text-shadow: 0 2px 4px #000;
+      padding: 8px 28px;
+      border: 1px solid rgba(248,227,168,0.65);
+      border-radius: 8px;
+      background: rgba(55,10,8,0.28);
     }
 
     .round-table {
@@ -486,12 +510,12 @@
 
   <header>
     <div class="title-area">
-      <h1>四川唐門 · 사천당가 원탁 야연(夜宴)</h1>
+      <h1>四川唐門 · 사천당가 야연(夜宴)</h1>
       <p>방향키/WASD·바닥 클릭 이동 · 캐릭터 클릭으로 조종 전환 · 좌클릭 좌석 지정 · 우클릭 상차림</p>
     </div>
     <div class="toolbar">
       <select id="ctrlCharacterSelect" title="이동/대사 조종 캐릭터"></select>
-      <button class="btn-jade" id="btnAddCharacter">➕ 캐릭터 추가</button>
+      
       <button class="btn-jade" id="btnMyProfile">👤 캐릭터 설정</button>
       <button class="btn-crimson" id="btnRandomAllMeals">🎲 전체 음식 랜덤 배정</button>
     </div>
@@ -499,15 +523,10 @@
 
   <div class="stage-wrapper" id="stageWrapper">
     <div id="hallMap">
-      <div class="vip-stage">
-        <div class="vip-stage-banner">上座 · 당가 수뇌부 단상</div>
-        <div class="vip-desk" id="vipDesk"></div>
+      <div class="area-tag" style="top: 190px; left: 50%; transform: translateX(-50%);">
+        唐家席 · 사천당가 일자형 대연회 테이블 (25석)
       </div>
-
-      <div class="area-tag" style="top: 192px; left: 50%; transform: translateX(-50%);">
-        唐家席 · 사천당가 원탁 (5인 원탁 × 5개 = 25석)
-      </div>
-      <div class="area-tag" style="top: 424px; left: 50%; transform: translateX(-50%);">
+      <div class="area-tag" style="top: 480px; left: 50%; transform: translateX(-50%);">
         賓客席 · 연회 손님 원탁 (10인 원탁 × 5개 = 50석)
       </div>
 
@@ -673,26 +692,23 @@
     const seatMeta = [];
     const tablesMeta = [];
 
-    ['가주', '소가주', '장로'].forEach((label, i) => {
-      seatMeta.push({ id: `vip_${i + 1}`, group: 'vip', label });
-    });
-
-    [145, 388, 630, 872, 1115].forEach((cx, ti) => {
-      const cy = 305, r = 46;
-      tablesMeta.push({ title: `唐${ti + 1}`, cx, cy, size: 92 });
-      for (let si = 0; si < 5; si++) {
-        const ang = (Math.PI * 2 * si) / 5 - Math.PI / 2;
-        seatMeta.push({
-          id: `tang_${ti * 5 + si + 1}`, group: 'tang', label: `당가 ${ti * 5 + si + 1}`,
-          x: cx + Math.cos(ang) * (r + 32), y: cy + Math.sin(ang) * (r + 32)
-        });
-      }
-    });
+    // 당가 좌석은 직사각형의 긴 테이블 양쪽에 일렬로 배치합니다.
+    tablesMeta.push({ title: '唐家席', x: 130, y: 285, width: 1000, height: 110, shape: 'long' });
+    for (let i = 0; i < 25; i++) {
+      const row = i < 13 ? 0 : 1;
+      const col = row === 0 ? i : i - 13;
+      const count = row === 0 ? 13 : 12;
+      const x = 155 + (970 / Math.max(1, count - 1)) * col;
+      seatMeta.push({
+        id: `tang_${i + 1}`, group: 'tang', label: `당가 ${i + 1}`,
+        x, y: row === 0 ? 250 : 430
+      });
+    }
 
     // 하단 잘림 방지를 위해 y 간격 조정 (맵 높이 1020px 안에 넉넉히 배치)
     [
-      { cx: 240, cy: 545 }, { cx: 630, cy: 545 }, { cx: 1020, cy: 545 },
-      { cx: 430, cy: 790 }, { cx: 830, cy: 790 }
+      { cx: 240, cy: 585 }, { cx: 630, cy: 585 }, { cx: 1020, cy: 585 },
+      { cx: 430, cy: 820 }, { cx: 830, cy: 820 }
     ].forEach((pos, ti) => {
       const r = 64;
       tablesMeta.push({ title: `賓${ti + 1}`, cx: pos.cx, cy: pos.cy, size: 128 });
@@ -721,7 +737,7 @@
         if (!state.seats[m.id]) {
           state.seats[m.id] = {
             faction: m.group === 'guest' ? 'huashan' : 'tang',
-            name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false
+            ownerId: null, name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false
           };
         }
       });
@@ -806,66 +822,52 @@
       document.getElementById('chatSpeakerLabel').textContent = `💬 ${cur ? cur.name : '나'}`;
     }
 
-    document.getElementById('ctrlCharacterSelect').addEventListener('change', (e) => {
-      activeCharId = e.target.value;
+    document.getElementById('ctrlCharacterSelect').addEventListener('change', () => {
+      // 다른 참가자의 캐릭터를 내 캐릭터처럼 조종할 수 없도록 고정합니다.
+      activeCharId = myId;
       refreshCharacterSelect();
       renderPlayers();
     });
 
-    document.getElementById('btnAddCharacter').addEventListener('click', () => {
-      const count = Object.keys(state.players).length + 1;
-      const npcId = 'npc_' + Date.now().toString(36);
-      const faction = FACTIONS[count % FACTIONS.length];
-      state.players[npcId] = {
-        name: `객인캐릭터${count}`,
-        color: faction.color,
-        img: '',
-        x: 520 + ((count * 38) % 240),
-        y: 650 + ((count * 26) % 90),
-        msg: '연회에 왔습니다!',
-        msgAt: Date.now()
-      };
-      activeCharId = npcId;
-      refreshCharacterSelect();
-      renderPlayers();
-      saveState();
-      setTimeout(renderPlayers, 9200);
-    });
+
 
     function renderTables() {
       const layer = document.getElementById('tablesLayer');
       layer.innerHTML = '';
       tablesMeta.forEach(t => {
         const el = document.createElement('div');
-        el.className = 'round-table';
+        el.className = t.shape === 'long' ? 'long-table' : 'round-table';
         el.setAttribute('data-title', t.title);
-        el.style.width = t.size + 'px';
-        el.style.height = t.size + 'px';
-        el.style.left = (t.cx - t.size / 2) + 'px';
-        el.style.top = (t.cy - t.size / 2) + 'px';
+        if (t.shape === 'long') {
+          el.style.width = t.width + 'px';
+          el.style.height = t.height + 'px';
+          el.style.left = t.x + 'px';
+          el.style.top = t.y + 'px';
+        } else {
+          el.style.width = t.size + 'px';
+          el.style.height = t.size + 'px';
+          el.style.left = (t.cx - t.size / 2) + 'px';
+          el.style.top = (t.cy - t.size / 2) + 'px';
+        }
         layer.appendChild(el);
       });
     }
 
     function renderSeats() {
-      const vipDesk = document.getElementById('vipDesk');
       const seatsLayer = document.getElementById('seatsLayer');
-      vipDesk.innerHTML = '';
       seatsLayer.innerHTML = '';
 
       seatMeta.forEach(m => {
         const d = state.seats[m.id];
         const fColor = (FACTION_MAP[d.faction] || FACTION_MAP.tang).color;
         const el = document.createElement('div');
-        el.className = 'seat-node' + (m.group === 'vip' ? ' vip-seat' : '');
+        el.className = 'seat-node';
         el.style.setProperty('--faction-color', fColor);
         if (d.name) el.classList.add('occupied');
         if (d.finalDone) el.classList.add('final-done');
 
-        if (m.group !== 'vip') {
-          el.style.left = m.x + 'px';
-          el.style.top = m.y + 'px';
-        }
+        el.style.left = m.x + 'px';
+        el.style.top = m.y + 'px';
 
         if (d.finalDone) {
           const seal = document.createElement('div');
@@ -899,7 +901,7 @@
           img.src = d.img;
           av.appendChild(img);
         } else {
-          av.textContent = d.name ? d.name.slice(0, 2) : (m.group === 'vip' ? m.label : '');
+          av.textContent = d.name ? d.name.slice(0, 2) : '';
         }
         el.appendChild(av);
 
@@ -911,8 +913,7 @@
         el.addEventListener('click', (e) => { e.stopPropagation(); openSeatModal(m); });
         el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openContextMenu(e, m); });
 
-        if (m.group === 'vip') vipDesk.appendChild(el);
-        else seatsLayer.appendChild(el);
+        seatsLayer.appendChild(el);
       });
     }
 
@@ -951,7 +952,8 @@
 
         wrap.addEventListener('click', (e) => {
           e.stopPropagation();
-          activeCharId = pid;
+          if (pid !== myId) return;
+          activeCharId = myId;
           refreshCharacterSelect();
           renderPlayers();
         });
@@ -961,7 +963,7 @@
 
     const hallMap = document.getElementById('hallMap');
     function moveActive(x, y) {
-      const p = state.players[activeCharId];
+      const p = state.players[myId];
       if (!p) return;
       p.x = Math.max(32, Math.min(1228, x));
       p.y = Math.max(32, Math.min(975, y));
@@ -977,7 +979,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-      const p = state.players[activeCharId];
+      const p = state.players[myId];
       if (!p) return;
       const step = 28;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') moveActive(p.x, p.y - step);
@@ -990,7 +992,7 @@
     function sendChat() {
       const text = chatInput.value.trim();
       if (!text) return;
-      const p = state.players[activeCharId];
+      const p = state.players[myId];
       if (!p) return;
       p.msg = text;
       p.msgAt = Date.now();
@@ -1014,7 +1016,8 @@
     const myModal = document.getElementById('myProfileModal');
     const myColorPicker = document.getElementById('myColorPicker');
     document.getElementById('btnMyProfile').addEventListener('click', () => {
-      const p = state.players[activeCharId];
+      activeCharId = myId;
+      const p = state.players[myId];
       if (!p) return;
       document.getElementById('profileModalTitle').textContent = `${p.name || '캐릭터'} 설정`;
       document.getElementById('myNameInput').value = p.name || '';
@@ -1035,7 +1038,8 @@
       reader.readAsDataURL(file);
     });
     document.getElementById('btnSaveMyProfile').addEventListener('click', () => {
-      const p = state.players[activeCharId];
+      activeCharId = myId;
+      const p = state.players[myId];
       if (!p) return;
       p.name = document.getElementById('myNameInput').value.trim() || '나';
       p.color = myColorPicker.value;
@@ -1063,30 +1067,76 @@
       document.getElementById('seatNameInput').value = d.name || '';
       document.getElementById('seatRoleInput').value = d.role || '';
       document.getElementById('seatImgUrlInput').value = d.img || '';
+      const mySeat = Object.entries(state.seats).find(([id, seat]) => seat.ownerId === myId && id !== meta.id);
+      const moveButton = document.getElementById('btnMoveMyCharHere');
+      moveButton.textContent = mySeat ? '↔ 자리 옮김' : '선택 캐릭터 착석';
+      moveButton.disabled = !!(d.ownerId && d.ownerId !== myId);
+      moveButton.title = moveButton.disabled ? '다른 참가자가 사용 중인 자리입니다.' : '';
       seatModal.classList.add('open');
     }
     document.getElementById('btnSaveSeat').addEventListener('click', () => {
       const d = state.seats[currentSeatId];
+      if (d.ownerId && d.ownerId !== myId) {
+        alert('이미 다른 참가자가 사용 중인 자리입니다.');
+        return;
+      }
+      // 한 참가자는 한 자리만 보유할 수 있습니다. 새 자리를 저장하면 기존 자리를 비웁니다.
+      Object.entries(state.seats).forEach(([id, seat]) => {
+        if (id !== currentSeatId && seat.ownerId === myId) {
+          state.seats[id] = { faction: 'tang', ownerId: null, name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
+        }
+      });
+      d.ownerId = myId;
       d.faction = document.getElementById('seatFactionSelect').value;
-      d.name = document.getElementById('seatNameInput').value.trim();
+      d.name = document.getElementById('seatNameInput').value.trim() || (state.players[myId]?.name || '나');
       d.role = document.getElementById('seatRoleInput').value.trim();
       d.img = document.getElementById('seatImgUrlInput').value.trim();
       seatModal.classList.remove('open');
       renderSeats(); saveState();
     });
     document.getElementById('btnClearSeat').addEventListener('click', () => {
-      state.seats[currentSeatId] = { faction: 'tang', name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
+      const d = state.seats[currentSeatId];
+      if (d.ownerId && d.ownerId !== myId) {
+        alert('다른 참가자의 자리는 비울 수 없습니다.');
+        return;
+      }
+      state.seats[currentSeatId] = { faction: 'tang', ownerId: null, name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
       seatModal.classList.remove('open');
       renderSeats(); saveState();
     });
     document.getElementById('btnMoveMyCharHere').addEventListener('click', () => {
-      const factionId = document.getElementById('seatFactionSelect').value;
+      const target = state.seats[currentSeatId];
+      if (target.ownerId && target.ownerId !== myId) {
+        alert('이미 다른 참가자가 사용 중인 자리입니다.');
+        return;
+      }
+      const p = state.players[myId];
+      if (!p) return;
+
+      // 기존 내 자리를 먼저 비워 중복 착석을 방지합니다.
+      Object.entries(state.seats).forEach(([id, seat]) => {
+        if (id !== currentSeatId && seat.ownerId === myId) {
+          state.seats[id] = { faction: 'tang', ownerId: null, name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
+        }
+      });
+
+      const factionId = document.getElementById('seatFactionSelect').value || 'tang';
       const fColor = (FACTION_MAP[factionId] || FACTION_MAP.tang).color;
-      const p = state.players[activeCharId];
-      if (p) p.color = fColor;
+      target.ownerId = myId;
+      target.faction = factionId;
+      target.name = p.name || '나';
+      target.img = p.img || '';
+      target.role = target.role || '';
+      p.color = fColor;
+
+      if (currentSeatMeta && currentSeatMeta.x) {
+        p.x = currentSeatMeta.x;
+        p.y = currentSeatMeta.y;
+      }
       seatModal.classList.remove('open');
-      if (currentSeatMeta && currentSeatMeta.x) moveActive(currentSeatMeta.x, currentSeatMeta.y);
-      else { renderPlayers(); saveState(); }
+      renderSeats();
+      renderPlayers();
+      saveState();
     });
     document.getElementById('btnCancelSeat').addEventListener('click', () => seatModal.classList.remove('open'));
 
