@@ -517,6 +517,7 @@
       <select id="ctrlCharacterSelect" title="이동/대사 조종 캐릭터"></select>
       
       <button class="btn-jade" id="btnMyProfile">👤 캐릭터 설정</button>
+      <button class="btn-crimson" id="btnResetAll" title="좌석, 캐릭터, 식사 표시를 모두 초기화">↺ 전체 초기화</button>
     </div>
   </header>
 
@@ -598,6 +599,11 @@
       <div class="form-group">
         <label>프로필 이미지 URL</label>
         <input type="url" id="seatImgUrlInput" placeholder="https://..." />
+      </div>
+      <div class="form-group">
+        <label>또는 이미지 파일에서 선택</label>
+        <input type="file" id="seatImgFileInput" accept="image/*" />
+        <small style="display:block;color:var(--text-muted);margin-top:4px;">선택한 이미지는 해당 좌석의 프로필로 저장됩니다.</small>
       </div>
       <div class="modal-actions">
         <button id="btnClearSeat" style="margin-right:auto;">비우기</button>
@@ -694,6 +700,7 @@
     let currentSeatId = null;
     let currentSeatMeta = null;
     let myTempImg = '';
+    let seatTempImg = '';
 
     const seatMeta = [];
     const tablesMeta = [];
@@ -1117,7 +1124,9 @@
       document.getElementById('seatFactionSelect').value = d.faction || 'tang';
       document.getElementById('seatNameInput').value = d.name || '';
       document.getElementById('seatRoleInput').value = d.role || '';
-      document.getElementById('seatImgUrlInput').value = d.img || '';
+      document.getElementById('seatImgUrlInput').value = (d.img && d.img.startsWith('http')) ? d.img : '';
+      seatTempImg = d.img || '';
+      document.getElementById('seatImgFileInput').value = '';
       const mySeat = Object.entries(state.seats).find(([id, seat]) => seat.ownerId === myId && id !== meta.id);
       const moveButton = document.getElementById('btnMoveMyCharHere');
       moveButton.textContent = mySeat ? '↔ 자리 옮김' : '선택 캐릭터 착석';
@@ -1125,6 +1134,23 @@
       moveButton.title = moveButton.disabled ? '다른 참가자가 사용 중인 자리입니다.' : '';
       seatModal.classList.add('open');
     }
+    document.getElementById('seatImgUrlInput').addEventListener('input', (e) => {
+      const url = e.target.value.trim();
+      if (url) seatTempImg = url;
+    });
+    document.getElementById('seatImgFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        alert('이미지 파일만 선택할 수 있습니다.');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => { seatTempImg = ev.target.result; };
+      reader.readAsDataURL(file);
+    });
+
     document.getElementById('btnSaveSeat').addEventListener('click', () => {
       const d = state.seats[currentSeatId];
       if (d.ownerId && d.ownerId !== myId) {
@@ -1141,7 +1167,7 @@
       d.faction = document.getElementById('seatFactionSelect').value;
       d.name = document.getElementById('seatNameInput').value.trim() || (state.players[myId]?.name || '나');
       d.role = document.getElementById('seatRoleInput').value.trim();
-      d.img = document.getElementById('seatImgUrlInput').value.trim();
+      d.img = seatTempImg || document.getElementById('seatImgUrlInput').value.trim();
       seatModal.classList.remove('open');
       renderSeats(); saveState();
     });
@@ -1221,6 +1247,55 @@
     document.addEventListener('click', (e) => { if (!ctxMenu.contains(e.target)) ctxMenu.classList.remove('open'); });
 
 
+    // 전체 초기화: 이 브라우저의 저장 데이터와 Firebase 공유 방 데이터를 모두 초기 상태로 되돌립니다.
+    document.getElementById('btnResetAll').addEventListener('click', async () => {
+      const ok = confirm(
+        '정말 전체 초기화할까요?\\n\\n' +
+        '모든 좌석 배정, 착석자 이미지, 식사 체크, 캐릭터와 대화 상태가 삭제됩니다.\\n' +
+        '같은 Firebase 방을 사용하는 모든 참가자에게도 적용됩니다.'
+      );
+      if (!ok) return;
+
+      if (syncTimer) {
+        clearInterval(syncTimer);
+        syncTimer = null;
+      }
+
+      state = { seats: {}, players: {} };
+      ensureSeats();
+      state.players[myId] = {
+        name: '나', color: '#2ec4a6', img: '',
+        x: 630, y: 460, msg: '', msgAt: 0, clientId: myId
+      };
+      activeCharId = myId;
+      localStorage.removeItem(MY_DELETED_KEY);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+      // 서버에도 빈 초기 상태를 기록해 다른 참가자의 화면도 초기화합니다.
+      const ep = getEndpoint();
+      if (ep) {
+        try {
+          const response = await fetch(ep, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+          if (!response.ok) throw new Error('Firebase 저장 실패');
+        } catch (err) {
+          alert('이 브라우저의 데이터는 초기화했지만 서버 동기화에 실패했습니다. 연결 상태를 확인해 주세요.');
+        }
+      }
+
+      document.getElementById('chatLog').innerHTML =
+        '<div class="chat-log-item"><strong>[안내]</strong> 연회장이 전체 초기화되었습니다.</div>';
+      ctxMenu.classList.remove('open');
+      myModal.classList.remove('open');
+      seatModal.classList.remove('open');
+      renderSeats();
+      renderPlayers();
+      refreshCharacterSelect();
+      startSync();
+    });
 
     init();
   </script>
