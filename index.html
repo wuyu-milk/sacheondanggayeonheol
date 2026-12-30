@@ -763,21 +763,34 @@
       return `${dbUrl}/${room}.json`;
     }
 
+    // 로컬에서 변경한 직후 서버의 이전 스냅샷이 폴링으로 덮어쓰지 않도록 보호합니다.
+    let lastLocalSaveAt = 0;
+    let saveRequestInFlight = false;
+
     async function saveState() {
+      lastLocalSaveAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       const ep = getEndpoint();
       if (!ep) return;
+      saveRequestInFlight = true;
       try {
         await fetch(ep, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
       } catch {}
+      finally {
+        saveRequestInFlight = false;
+      }
     }
 
     async function loadFromServer() {
       const ep = getEndpoint();
       if (!ep) return;
+      // 입력/저장 직후에는 서버의 오래된 값으로 화면을 되돌리지 않습니다.
+      if (saveRequestInFlight || Date.now() - lastLocalSaveAt < 5000) return;
       try {
         const res = await fetch(ep);
         const data = await res.json();
+        // 요청을 보내고 응답을 받는 사이에 로컬 변경이 생겼는지도 다시 확인합니다.
+        if (saveRequestInFlight || Date.now() - lastLocalSaveAt < 5000) return;
         if (data && typeof data === 'object') {
           const myLocal = state.players[myId];
           const serverHasMyPlayer = !!(data.players && data.players[myId]);
