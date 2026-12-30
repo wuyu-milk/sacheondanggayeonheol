@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>四川唐門 · 사천당가 야연(夜宴) — 원탁 연회장</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --crimson: #8f1d1d;
+      --gold: #d9b25f;
+      --gold-light: #f8e3a8;
+      --text-main: #f7efe0;
+      --text-muted: #ccb89d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Serif KR', Georgia, serif;
+      background: #140908;
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: linear-gradient(180deg, #361311 0%, #210b0a 100%);
+      border-bottom: 2px solid var(--gold);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 40;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+    }
+
+    .title-area h1 {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--gold-light);
+      letter-spacing: 2px;
+    }
+    .title-area p { font-size: 0.75rem; color: var(--text-muted); }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+
+    button, select {
+      font-family: inherit;
+      border: 1px solid rgba(217, 178, 95, 0.45);
+      background: linear-gradient(180deg, #4a231c, #2f1511);
+      color: var(--text-main);
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+    }
+    button { cursor: pointer; transition: all 0.15s ease; }
+    button:hover { border-color: var(--gold-light); filter: brightness(1.12); }
+    button.btn-crimson {
+      border-color: #e67e66;
+      background: linear-gradient(180deg, #a82828, #701717);
+      color: #fff5e0;
+    }
+    button.btn-jade {
+      border-color: #62ccb3;
+      background: linear-gradient(180deg, #2b7a69, #1b4f43);
+      color: #eefffb;
+    }
+
+    /* 스크롤 가능한 연회장 스테이지 */
+    .stage-wrapper {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: auto;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 190, 95, 0.18), transparent 45%),
+        linear-gradient(180deg, #5e1515 0%, #4a1010 50%, #3a0b0b 100%);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px 24px 140px;
+      scrollbar-gutter: stable;
+    }
+
+    #hallMap {
+      position: relative;
+      width: 1260px;
+      height: 1020px;
+      flex-shrink: 0;
+      border: 4px solid var(--gold);
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 50% 15%, rgba(255, 220, 140, 0.16), transparent 50%),
+        repeating-linear-gradient(45deg, rgba(217, 178, 95, 0.06) 0px, rgba(217, 178, 95, 0.06) 2px, transparent 2px, transparent 26px),
+        repeating-linear-gradient(-45deg, rgba(217, 178, 95, 0.05) 0px, rgba(217, 178, 95, 0.05) 2px, transparent 2px, transparent 26px),
+        linear-gradient(180deg, #751919 0%, #5c1212 60%, #4a0d0d 100%);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), inset 0 0 80px rgba(0,0,0,0.45);
+      overflow: visible;
+      cursor: crosshair;
+    }
+
+    .vip-stage {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 680px;
+      height: 155px;
+      background: linear-gradient(180deg, #4b1d12 0%, #36130b 100%);
+      border: 3px solid var(--gold);
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 10px;
+    }
+    .vip-stage-banner {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: var(--gold-light);
+      letter-spacing: 3px;
+      background: rgba(143, 29, 29, 0.85);
+      border: 1.5px solid var(--gold);
+      padding: 2px 22px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .vip-desk {
+      width: 580px;
+      height: 82px;
+      background: linear-gradient(180deg, #9e1f1f 0%, #701414 100%);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 20px;
+    }
+
+    .area-tag {
+      position: absolute;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      background: rgba(42, 12, 10, 0.82);
+      border: 1px solid rgba(217, 178, 95, 0.55);
+      padding: 3px 14px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .round-table {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #c72e2e 0%, #8f1a1a 68%, #5e0f0f 100%);
+      border: 3px solid var(--gold);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .round-table::after {
+      content: attr(data-title);
+      position: absolute;
+      width: 46%;
+      height: 46%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 250, 235, 0.35), rgba(217, 178, 95, 0.25) 70%, rgba(0,0,0,0.2) 100%);
+      border: 1.5px solid rgba(248, 227, 168, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      text-shadow: 0 1px 3px #000;
+    }
+
+    .seat-node {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      aspect-ratio: 1 / 1;
+      flex-shrink: 0;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #f5ebd6 0%, #d4bfa0 100%);
+      border: 3px solid var(--faction-color, #8f6b3e);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5), 0 0 0 2px rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      z-index: 10;
+    }
+    .seat-node:hover {
+      transform: translate(-50%, -50%) scale(1.12);
+      z-index: 15;
+    }
+    .seat-node.vip-seat {
+      position: relative;
+      transform: none;
+      width: 68px;
+      height: 68px;
+      background: linear-gradient(180deg, #fff4db, #dfc292);
+    }
+    .seat-node.vip-seat:hover { transform: scale(1.08); }
+    .seat-node.occupied { background: #1f2b27; }
+    .seat-node.final-done {
+      box-shadow: 0 0 16px rgba(248, 227, 168, 0.9);
+    }
+
+    .seat-avatar {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.64rem;
+      font-weight: 700;
+      color: #4b3120;
+    }
+    .seat-node.occupied .seat-avatar { color: #fff; }
+    .seat-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .seat-name-tag {
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 10, 9, 0.92);
+      color: #fff3da;
+      font-size: 0.58rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid var(--faction-color, rgba(217, 178, 95, 0.55));
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .seal-mini {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 17px;
+      height: 17px;
+      border-radius: 4px;
+      background: #8c1818;
+      border: 1px solid #ff9494;
+      color: #fff;
+      font-size: 0.56rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dish-orbit {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 2px;
+      pointer-events: none;
+    }
+    .dish-dot {
+      font-size: 11px;
+      background: #fff9ec;
+      border: 1px solid #b82929;
+      border-radius: 50%;
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dish-dot.snack { border-color: #d9822b; }
+    .dish-dot.dessert { border-color: #2b7a69; }
+
+    .player-avatar {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      cursor: grab;
+      transition: left 0.14s linear, top 0.14s linear;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .player-avatar.active-ctrl .player-circle {
+      box-shadow: 0 0 0 3px #fff8dc, 0 6px 16px rgba(0,0,0,0.75);
+    }
+    .player-circle {
+      width: 48px;
+      height: 48px;
+      aspect-ratio: 1 / 1;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 3.5px solid var(--p-color, #f8e3a8);
+      background: var(--p-bg, #233a33);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.65), 0 0 12px var(--p-color, rgba(248,227,168,0.5));
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 900;
+      color: #fff;
+    }
+    .player-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .player-name {
+      margin-top: 3px;
+      background: rgba(18, 9, 8, 0.92);
+      color: #fff6e0;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1.5px solid var(--p-color, var(--gold));
+      white-space: nowrap;
+    }
+
+    .speech-bubble {
+      position: absolute;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fff9ec;
+      color: #26140d;
+      border: 2px solid var(--p-color, #8f1d1d);
+      border-radius: 12px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      max-width: 210px;
+      width: max-content;
+      word-break: keep-all;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+      animation: popIn 0.2s ease;
+      pointer-events: none;
+    }
+    .speech-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 8px 6px 0;
+      border-style: solid;
+      border-color: var(--p-color, #8f1d1d) transparent transparent;
+    }
+    @keyframes popIn {
+      from { transform: translateX(-50%) scale(0.7); opacity: 0; }
+      to { transform: translateX(-50%) scale(1); opacity: 1; }
+    }
+
+    .chat-bar {
+      background: #220e0c;
+      border-top: 2px solid var(--gold);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 40;
+    }
+    .chat-bar input[type="text"] {
+      flex: 1;
+      background: #120706;
+      border: 1px solid rgba(217, 178, 95, 0.55);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: #fff5e0;
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+    .chat-hint { font-size: 0.74rem; color: var(--text-muted); white-space: nowrap; }
+
+    .chat-log {
+      position: fixed;
+      right: 16px;
+      bottom: 64px;
+      width: 260px;
+      max-height: 130px;
+      overflow-y: auto;
+      background: rgba(24, 10, 9, 0.88);
+      border: 1px solid rgba(217, 178, 95, 0.45);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      z-index: 35;
+    }
+    .chat-log-item { margin-bottom: 4px; line-height: 1.35; }
+    .chat-log-item strong { color: var(--gold-light); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 3, 3, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 120;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 450px;
+      background: linear-gradient(180deg, #331613, #1e0c0a);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+    }
+    .modal h3 {
+      color: var(--gold-light);
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(217, 178, 95, 0.35);
+    }
+    .form-group { margin-bottom: 11px; }
+    .form-group label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; }
+    .form-group input[type="text"],
+    .form-group input[type="url"],
+    .form-group select {
+      width: 100%;
+      background: #130807;
+      border: 1px solid rgba(217, 178, 95, 0.45);
+      border-radius: 6px;
+      color: var(--text-main);
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+    .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.6);
+      cursor: pointer;
+      padding: 0;
+    }
+    .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 14px; }
+
+    #contextMenu {
+      position: fixed;
+      z-index: 200;
+      width: 295px;
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #24100e;
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.9);
+      display: none;
+    }
+    #contextMenu.open { display: block; }
+    .ctx-title { font-size: 0.92rem; font-weight: 700; color: var(--gold-light); border-bottom: 1px solid rgba(217,178,95,0.3); padding-bottom: 6px; margin-bottom: 8px; }
+    .ctx-group { margin-bottom: 10px; }
+    .ctx-group-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; font-weight: 700; color: #ffba6b; margin-bottom: 4px; }
+    .ctx-item { display: flex; align-items: center; gap: 7px; font-size: 0.8rem; padding: 3px 4px; cursor: pointer; border-radius: 4px; }
+    .ctx-item:hover { background: rgba(217, 178, 95, 0.14); }
+    .ctx-final { border: 1px solid var(--gold); background: rgba(143, 29, 29, 0.35); border-radius: 6px; padding: 7px 8px; margin-top: 8px; font-size: 0.82rem; font-weight: 700; color: var(--gold-light); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-area">
+      <h1>四川唐門 · 사천당가 원탁 야연(夜宴)</h1>
+      <p>방향키/WASD·바닥 클릭 이동 · 캐릭터 클릭으로 조종 전환 · 좌클릭 좌석 지정 · 우클릭 상차림</p>
+    </div>
+    <div class="toolbar">
+      <select id="ctrlCharacterSelect" title="이동/대사 조종 캐릭터"></select>
+      <button class="btn-jade" id="btnAddCharacter">➕ 캐릭터 추가</button>
+      <button class="btn-jade" id="btnMyProfile">👤 캐릭터 설정</button>
+      <button class="btn-crimson" id="btnRandomAllMeals">🎲 전체 음식 랜덤 배정</button>
+    </div>
+  </header>
+
+  <div class="stage-wrapper" id="stageWrapper">
+    <div id="hallMap">
+      <div class="vip-stage">
+        <div class="vip-stage-banner">上座 · 당가 수뇌부 단상</div>
+        <div class="vip-desk" id="vipDesk"></div>
+      </div>
+
+      <div class="area-tag" style="top: 192px; left: 50%; transform: translateX(-50%);">
+        唐家席 · 사천당가 원탁 (5인 원탁 × 5개 = 25석)
+      </div>
+      <div class="area-tag" style="top: 424px; left: 50%; transform: translateX(-50%);">
+        賓客席 · 연회 손님 원탁 (10인 원탁 × 5개 = 50석)
+      </div>
+
+      <div id="tablesLayer"></div>
+      <div id="seatsLayer"></div>
+      <div id="playersLayer"></div>
+    </div>
+  </div>
+
+  <div class="chat-log" id="chatLog">
+    <div class="chat-log-item"><strong>[안내]</strong> Firebase 연결 시 접속자별 캐릭터가 함께 보이고, 상단에서 NPC/대리 캐릭터도 추가할 수 있습니다.</div>
+  </div>
+
+  <div class="chat-bar">
+    <span class="chat-hint" id="chatSpeakerLabel">💬 나</span>
+    <input type="text" id="chatInput" placeholder="선택된 캐릭터의 대사를 입력하고 Enter를 누르세요..." />
+    <button class="btn-crimson" id="btnSendChat">말하기</button>
+  </div>
+
+  <div id="myProfileModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="profileModalTitle">캐릭터 & 색상 설정</h3>
+      <div class="form-group">
+        <label>캐릭터 이름</label>
+        <input type="text" id="myNameInput" placeholder="예: 당소소" />
+      </div>
+      <div class="form-group">
+        <label>캐릭터 테두리 색상</label>
+        <div class="color-row">
+          <input type="color" id="myColorPicker" value="#2ec4a6" style="width:44px; height:32px; border:none; background:none; cursor:pointer;" />
+          <button type="button" class="color-swatch" data-color="#2ec4a6" style="background:#2ec4a6;" title="사천당가(비취)"></button>
+          <button type="button" class="color-swatch" data-color="#f59f00" style="background:#f59f00;" title="소림(황금)"></button>
+          <button type="button" class="color-swatch" data-color="#74c0fc" style="background:#74c0fc;" title="무당(청옥)"></button>
+          <button type="button" class="color-swatch" data-color="#ff6b6b" style="background:#ff6b6b;" title="화산(매화)"></button>
+          <button type="button" class="color-swatch" data-color="#b197fc" style="background:#b197fc;" title="제갈세가(자색)"></button>
+          <button type="button" class="color-swatch" data-color="#ffa8a8" style="background:#ffa8a8;" title="남궁세가(홍매)"></button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>프로필 이미지 URL</label>
+        <input type="url" id="myImgUrlInput" placeholder="https://..." />
+      </div>
+      <div class="form-group">
+        <label>또는 이미지 파일 업로드</label>
+        <input type="file" id="myImgFileInput" accept="image/*" />
+      </div>
+      <div class="modal-actions">
+        <button id="btnDeleteCharacter" style="margin-right:auto; display:none;">캐릭터 삭제</button>
+        <button id="btnCancelMyProfile">취소</button>
+        <button class="btn-crimson" id="btnSaveMyProfile">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="seatModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="seatModalTitle">좌석 지정</h3>
+      <div class="form-group">
+        <label>문파 / 세가 (색상 자동 적용)</label>
+        <select id="seatFactionSelect"></select>
+      </div>
+      <div class="form-group">
+        <label>이름</label>
+        <input type="text" id="seatNameInput" placeholder="착석자 이름" />
+      </div>
+      <div class="form-group">
+        <label>직책 / 세부 소속</label>
+        <input type="text" id="seatRoleInput" placeholder="예: 소가주, 장로, 제자" />
+      </div>
+      <div class="form-group">
+        <label>프로필 이미지 URL</label>
+        <input type="url" id="seatImgUrlInput" placeholder="https://..." />
+      </div>
+      <div class="modal-actions">
+        <button id="btnClearSeat" style="margin-right:auto;">비우기</button>
+        <button class="btn-jade" id="btnMoveMyCharHere">선택 캐릭터 착석</button>
+        <button id="btnCancelSeat">취소</button>
+        <button class="btn-crimson" id="btnSaveSeat">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="contextMenu">
+    <div class="ctx-title" id="ctxTitle">좌석</div>
+    <div class="ctx-group">
+      <div class="ctx-group-head">
+        <span>🍲 본 식사</span>
+        <button type="button" id="btnCtxRandomMeal" style="padding:2px 6px; font-size:0.68rem;">랜덤</button>
+      </div>
+      <div id="ctxMeals"></div>
+    </div>
+    <div class="ctx-group">
+      <div class="ctx-group-head"><span>🍡 간식</span></div>
+      <div id="ctxSnacks"></div>
+    </div>
+    <div class="ctx-group">
+      <div class="ctx-group-head"><span>🍵 디저트</span></div>
+      <div id="ctxDesserts"></div>
+    </div>
+    <label class="ctx-final" style="display:flex; align-items:center; gap:7px; cursor:pointer;">
+      <input type="checkbox" id="chkFinalDone" />
+      최종 확인 완료 (完 낙관 표시)
+    </label>
+  </div>
+
+  <script>
+    // ====== 여기에 Firebase Realtime Database 주소와 방 이름을 직접 입력하세요 ======
+    const FIXED_FIREBASE_CONFIG = {https://sacheondandga-default-rtdb.asia-southeast1.firebasedatabase.app/
+    };
+
+    const FACTIONS = [
+      { id: 'tang', name: '사천당가 (비취옥)', color: '#2ec4a6' },
+      { id: 'shaolin', name: '구파일방 · 소림파 (황금)', color: '#f59f00' },
+      { id: 'wudang', name: '구파일방 · 무당파 (청옥)', color: '#74c0fc' },
+      { id: 'huashan', name: '구파일방 · 화산파 (매화홍)', color: '#ff6b6b' },
+      { id: 'diancang', name: '구파일방 · 점창파 (연두)', color: '#8ce99a' },
+      { id: 'kunlun', name: '구파일방 · 곤륜파 (설백은)', color: '#e9ecef' },
+      { id: 'emei', name: '구파일방 · 아미파 (연보라)', color: '#da77f2' },
+      { id: 'qingcheng', name: '구파일방 · 청성파 (청록)', color: '#22b8cf' },
+      { id: 'kongtong', name: '구파일방 · 공동파 (호박)', color: '#fd7e14' },
+      { id: 'beggars', name: '구파일방 · 개방 (갈색)', color: '#c48b5a' },
+      { id: 'zhuge', name: '오대세가 · 제갈세가 (자색)', color: '#9775fa' },
+      { id: 'peng', name: '오대세가 · 하북팽가 (철회청)', color: '#909296' },
+      { id: 'murong', name: '오대세가 · 모용세가 (남색)', color: '#4c6ef5' },
+      { id: 'namgung', name: '오대세가 · 남궁세가 (홍매)', color: '#f06595' },
+      { id: 'dugu', name: '오대세가 · 독고세가 (암적색)', color: '#c92a2a' }
+    ];
+    const FACTION_MAP = Object.fromEntries(FACTIONS.map(f => [f.id, f]));
+
+    const MEAL_ITEMS = [
+      { name: '험령화(귀한) 산채밥', icon: '🍚' },
+      { name: '진미 생강 물고기탕', icon: '🍲' },
+      { name: '사슴고기 감자구이', icon: '🍖' },
+      { name: '장육덮밥', icon: '🥘' },
+      { name: '남령 화향주', icon: '🍶' }
+    ];
+    const SNACK_ITEMS = [
+      { name: '계화탕', icon: '🫖' },
+      { name: '꿀참깨 당과', icon: '🍯' },
+      { name: '대추 조청 당과', icon: '🍬' },
+      { name: '계화 설기', icon: '🧁' },
+      { name: '대추 찰떡', icon: '🍡' }
+    ];
+    const DESSERT_ITEMS = [
+      { name: '생강 꿀차', icon: '🍵' },
+      { name: '고구마 맛탕', icon: '🍠' },
+      { name: '고기 만두', icon: '🥟' }
+    ];
+
+    const STORAGE_KEY = 'tang_gather_state_v4';
+    const MY_ID_KEY = 'tang_gather_myid_v1';
+
+    const myId = localStorage.getItem(MY_ID_KEY) || ('p_' + Math.random().toString(36).slice(2, 9));
+    localStorage.setItem(MY_ID_KEY, myId);
+
+    let activeCharId = myId;
+    let state = { seats: {}, players: {} };
+    let syncTimer = null;
+    let currentSeatId = null;
+    let currentSeatMeta = null;
+    let myTempImg = '';
+
+    const seatMeta = [];
+    const tablesMeta = [];
+
+    ['가주', '소가주', '장로'].forEach((label, i) => {
+      seatMeta.push({ id: `vip_${i + 1}`, group: 'vip', label });
+    });
+
+    [145, 388, 630, 872, 1115].forEach((cx, ti) => {
+      const cy = 305, r = 46;
+      tablesMeta.push({ title: `唐${ti + 1}`, cx, cy, size: 92 });
+      for (let si = 0; si < 5; si++) {
+        const ang = (Math.PI * 2 * si) / 5 - Math.PI / 2;
+        seatMeta.push({
+          id: `tang_${ti * 5 + si + 1}`, group: 'tang', label: `당가 ${ti * 5 + si + 1}`,
+          x: cx + Math.cos(ang) * (r + 32), y: cy + Math.sin(ang) * (r + 32)
+        });
+      }
+    });
+
+    // 하단 잘림 방지를 위해 y 간격 조정 (맵 높이 1020px 안에 넉넉히 배치)
+    [
+      { cx: 240, cy: 545 }, { cx: 630, cy: 545 }, { cx: 1020, cy: 545 },
+      { cx: 430, cy: 790 }, { cx: 830, cy: 790 }
+    ].forEach((pos, ti) => {
+      const r = 64;
+      tablesMeta.push({ title: `賓${ti + 1}`, cx: pos.cx, cy: pos.cy, size: 128 });
+      for (let si = 0; si < 10; si++) {
+        const ang = (Math.PI * 2 * si) / 10 - Math.PI / 2;
+        seatMeta.push({
+          id: `guest_${ti * 10 + si + 1}`, group: 'guest', label: `객인 ${ti * 10 + si + 1}`,
+          x: pos.cx + Math.cos(ang) * (r + 31), y: pos.cy + Math.sin(ang) * (r + 31)
+        });
+      }
+    });
+
+    function buildFactionSelect() {
+      const sel = document.getElementById('seatFactionSelect');
+      sel.innerHTML = '';
+      FACTIONS.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = f.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function ensureSeats() {
+      seatMeta.forEach(m => {
+        if (!state.seats[m.id]) {
+          state.seats[m.id] = {
+            faction: m.group === 'guest' ? 'huashan' : 'tang',
+            name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false
+          };
+        }
+      });
+    }
+
+    function getEndpoint() {
+      const dbUrl = (FIXED_FIREBASE_CONFIG.dbUrl || '').trim().replace(/\/+$/, '');
+      if (!dbUrl) return null;
+      const room = (FIXED_FIREBASE_CONFIG.roomKey || 'tang_banquet_gather_main').replace(/[^a-zA-Z0-9_-]/g, '');
+      return `${dbUrl}/${room}.json`;
+    }
+
+    async function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const ep = getEndpoint();
+      if (!ep) return;
+      try {
+        await fetch(ep, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+      } catch {}
+    }
+
+    async function loadFromServer() {
+      const ep = getEndpoint();
+      if (!ep) return;
+      try {
+        const res = await fetch(ep);
+        const data = await res.json();
+        if (data && typeof data === 'object') {
+          const myLocal = state.players[myId];
+          state.seats = data.seats || state.seats;
+          state.players = data.players || {};
+          if (myLocal) state.players[myId] = myLocal;
+          ensureSeats();
+          renderSeats();
+          renderPlayers();
+          refreshCharacterSelect();
+        }
+      } catch {}
+    }
+
+    function startSync() {
+      if (syncTimer) clearInterval(syncTimer);
+      if (getEndpoint()) {
+        loadFromServer();
+        syncTimer = setInterval(loadFromServer, 2200);
+      }
+    }
+
+    function init() {
+      buildFactionSelect();
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.seats = parsed.seats || {};
+          state.players = parsed.players || {};
+        }
+      } catch {}
+      if (!state.players[myId]) {
+        state.players[myId] = { name: '나', color: '#2ec4a6', img: '', x: 630, y: 460, msg: '', msgAt: 0 };
+      }
+      if (!state.players[activeCharId]) activeCharId = myId;
+      ensureSeats();
+      renderTables();
+      renderSeats();
+      renderPlayers();
+      refreshCharacterSelect();
+      startSync();
+    }
+
+    function refreshCharacterSelect() {
+      const sel = document.getElementById('ctrlCharacterSelect');
+      sel.innerHTML = '';
+      Object.entries(state.players).forEach(([pid, p]) => {
+        const opt = document.createElement('option');
+        opt.value = pid;
+        opt.textContent = (pid === myId ? '★ ' : '• ') + (p.name || '무명');
+        sel.appendChild(opt);
+      });
+      sel.value = activeCharId;
+      const cur = state.players[activeCharId];
+      document.getElementById('chatSpeakerLabel').textContent = `💬 ${cur ? cur.name : '나'}`;
+    }
+
+    document.getElementById('ctrlCharacterSelect').addEventListener('change', (e) => {
+      activeCharId = e.target.value;
+      refreshCharacterSelect();
+      renderPlayers();
+    });
+
+    document.getElementById('btnAddCharacter').addEventListener('click', () => {
+      const count = Object.keys(state.players).length + 1;
+      const npcId = 'npc_' + Date.now().toString(36);
+      const faction = FACTIONS[count % FACTIONS.length];
+      state.players[npcId] = {
+        name: `객인캐릭터${count}`,
+        color: faction.color,
+        img: '',
+        x: 520 + ((count * 38) % 240),
+        y: 650 + ((count * 26) % 90),
+        msg: '연회에 왔습니다!',
+        msgAt: Date.now()
+      };
+      activeCharId = npcId;
+      refreshCharacterSelect();
+      renderPlayers();
+      saveState();
+      setTimeout(renderPlayers, 9200);
+    });
+
+    function renderTables() {
+      const layer = document.getElementById('tablesLayer');
+      layer.innerHTML = '';
+      tablesMeta.forEach(t => {
+        const el = document.createElement('div');
+        el.className = 'round-table';
+        el.setAttribute('data-title', t.title);
+        el.style.width = t.size + 'px';
+        el.style.height = t.size + 'px';
+        el.style.left = (t.cx - t.size / 2) + 'px';
+        el.style.top = (t.cy - t.size / 2) + 'px';
+        layer.appendChild(el);
+      });
+    }
+
+    function renderSeats() {
+      const vipDesk = document.getElementById('vipDesk');
+      const seatsLayer = document.getElementById('seatsLayer');
+      vipDesk.innerHTML = '';
+      seatsLayer.innerHTML = '';
+
+      seatMeta.forEach(m => {
+        const d = state.seats[m.id];
+        const fColor = (FACTION_MAP[d.faction] || FACTION_MAP.tang).color;
+        const el = document.createElement('div');
+        el.className = 'seat-node' + (m.group === 'vip' ? ' vip-seat' : '');
+        el.style.setProperty('--faction-color', fColor);
+        if (d.name) el.classList.add('occupied');
+        if (d.finalDone) el.classList.add('final-done');
+
+        if (m.group !== 'vip') {
+          el.style.left = m.x + 'px';
+          el.style.top = m.y + 'px';
+        }
+
+        if (d.finalDone) {
+          const seal = document.createElement('div');
+          seal.className = 'seal-mini';
+          seal.textContent = '完';
+          el.appendChild(seal);
+        }
+
+        const dishes = [];
+        MEAL_ITEMS.forEach(it => { if (d.meals && d.meals[it.name]) dishes.push({ icon: it.icon, type: 'meal', name: it.name }); });
+        SNACK_ITEMS.forEach(it => { if (d.snacks && d.snacks[it.name]) dishes.push({ icon: it.icon, type: 'snack', name: it.name }); });
+        DESSERT_ITEMS.forEach(it => { if (d.desserts && d.desserts[it.name]) dishes.push({ icon: it.icon, type: 'dessert', name: it.name }); });
+
+        if (dishes.length) {
+          const orbit = document.createElement('div');
+          orbit.className = 'dish-orbit';
+          dishes.slice(0, 4).forEach(ds => {
+            const dot = document.createElement('span');
+            dot.className = `dish-dot ${ds.type}`;
+            dot.textContent = ds.icon;
+            dot.title = ds.name;
+            orbit.appendChild(dot);
+          });
+          el.appendChild(orbit);
+        }
+
+        const av = document.createElement('div');
+        av.className = 'seat-avatar';
+        if (d.img) {
+          const img = document.createElement('img');
+          img.src = d.img;
+          av.appendChild(img);
+        } else {
+          av.textContent = d.name ? d.name.slice(0, 2) : (m.group === 'vip' ? m.label : '');
+        }
+        el.appendChild(av);
+
+        const tag = document.createElement('div');
+        tag.className = 'seat-name-tag';
+        tag.textContent = d.name || m.label;
+        el.appendChild(tag);
+
+        el.addEventListener('click', (e) => { e.stopPropagation(); openSeatModal(m); });
+        el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openContextMenu(e, m); });
+
+        if (m.group === 'vip') vipDesk.appendChild(el);
+        else seatsLayer.appendChild(el);
+      });
+    }
+
+    function renderPlayers() {
+      const layer = document.getElementById('playersLayer');
+      layer.innerHTML = '';
+      const now = Date.now();
+      Object.entries(state.players).forEach(([pid, p]) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'player-avatar' + (pid === activeCharId ? ' active-ctrl' : '');
+        wrap.style.left = p.x + 'px';
+        wrap.style.top = p.y + 'px';
+        wrap.style.setProperty('--p-color', p.color || '#f8e3a8');
+        wrap.style.setProperty('--p-bg', '#233a33');
+
+        if (p.msg && (now - (p.msgAt || 0) < 9000)) {
+          const bubble = document.createElement('div');
+          bubble.className = 'speech-bubble';
+          bubble.textContent = p.msg;
+          wrap.appendChild(bubble);
+        }
+
+        const c = document.createElement('div');
+        c.className = 'player-circle';
+        if (p.img) {
+          const img = document.createElement('img');
+          img.src = p.img;
+          c.appendChild(img);
+        } else {
+          c.textContent = (p.name || '나').slice(0, 2);
+        }
+        const n = document.createElement('div');
+        n.className = 'player-name';
+        n.textContent = p.name || '나';
+        wrap.append(c, n);
+
+        wrap.addEventListener('click', (e) => {
+          e.stopPropagation();
+          activeCharId = pid;
+          refreshCharacterSelect();
+          renderPlayers();
+        });
+        layer.appendChild(wrap);
+      });
+    }
+
+    const hallMap = document.getElementById('hallMap');
+    function moveActive(x, y) {
+      const p = state.players[activeCharId];
+      if (!p) return;
+      p.x = Math.max(32, Math.min(1228, x));
+      p.y = Math.max(32, Math.min(975, y));
+      renderPlayers();
+      saveState();
+    }
+
+    hallMap.addEventListener('click', (e) => {
+      if (e.target !== hallMap) return;
+      const rect = hallMap.getBoundingClientRect();
+      moveActive(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      const p = state.players[activeCharId];
+      if (!p) return;
+      const step = 28;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') moveActive(p.x, p.y - step);
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') moveActive(p.x, p.y + step);
+      else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveActive(p.x - step, p.y);
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveActive(p.x + step, p.y);
+    });
+
+    const chatInput = document.getElementById('chatInput');
+    function sendChat() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      const p = state.players[activeCharId];
+      if (!p) return;
+      p.msg = text;
+      p.msgAt = Date.now();
+      chatInput.value = '';
+      addLog(p.name || '나', text);
+      renderPlayers();
+      saveState();
+      setTimeout(renderPlayers, 9200);
+    }
+    function addLog(name, msg) {
+      const log = document.getElementById('chatLog');
+      const div = document.createElement('div');
+      div.className = 'chat-log-item';
+      div.innerHTML = `<strong>${name}:</strong> ${msg}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+    document.getElementById('btnSendChat').addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
+    const myModal = document.getElementById('myProfileModal');
+    const myColorPicker = document.getElementById('myColorPicker');
+    document.getElementById('btnMyProfile').addEventListener('click', () => {
+      const p = state.players[activeCharId];
+      if (!p) return;
+      document.getElementById('profileModalTitle').textContent = `${p.name || '캐릭터'} 설정`;
+      document.getElementById('myNameInput').value = p.name || '';
+      myColorPicker.value = p.color || '#2ec4a6';
+      document.getElementById('myImgUrlInput').value = (p.img && p.img.startsWith('http')) ? p.img : '';
+      myTempImg = p.img || '';
+      document.getElementById('btnDeleteCharacter').style.display = activeCharId === myId ? 'none' : 'inline-block';
+      myModal.classList.add('open');
+    });
+    document.querySelectorAll('.color-swatch').forEach(btn => {
+      btn.addEventListener('click', () => { myColorPicker.value = btn.dataset.color; });
+    });
+    document.getElementById('myImgUrlInput').addEventListener('input', (e) => { if (e.target.value.trim()) myTempImg = e.target.value.trim(); });
+    document.getElementById('myImgFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => { myTempImg = ev.target.result; };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('btnSaveMyProfile').addEventListener('click', () => {
+      const p = state.players[activeCharId];
+      if (!p) return;
+      p.name = document.getElementById('myNameInput').value.trim() || '나';
+      p.color = myColorPicker.value;
+      p.img = myTempImg || '';
+      myModal.classList.remove('open');
+      refreshCharacterSelect();
+      renderPlayers(); saveState();
+    });
+    document.getElementById('btnDeleteCharacter').addEventListener('click', () => {
+      if (activeCharId === myId) return;
+      delete state.players[activeCharId];
+      activeCharId = myId;
+      myModal.classList.remove('open');
+      refreshCharacterSelect();
+      renderPlayers(); saveState();
+    });
+    document.getElementById('btnCancelMyProfile').addEventListener('click', () => myModal.classList.remove('open'));
+
+    const seatModal = document.getElementById('seatModal');
+    function openSeatModal(meta) {
+      currentSeatId = meta.id; currentSeatMeta = meta;
+      const d = state.seats[meta.id];
+      document.getElementById('seatModalTitle').textContent = `${meta.label} 지정`;
+      document.getElementById('seatFactionSelect').value = d.faction || 'tang';
+      document.getElementById('seatNameInput').value = d.name || '';
+      document.getElementById('seatRoleInput').value = d.role || '';
+      document.getElementById('seatImgUrlInput').value = d.img || '';
+      seatModal.classList.add('open');
+    }
+    document.getElementById('btnSaveSeat').addEventListener('click', () => {
+      const d = state.seats[currentSeatId];
+      d.faction = document.getElementById('seatFactionSelect').value;
+      d.name = document.getElementById('seatNameInput').value.trim();
+      d.role = document.getElementById('seatRoleInput').value.trim();
+      d.img = document.getElementById('seatImgUrlInput').value.trim();
+      seatModal.classList.remove('open');
+      renderSeats(); saveState();
+    });
+    document.getElementById('btnClearSeat').addEventListener('click', () => {
+      state.seats[currentSeatId] = { faction: 'tang', name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
+      seatModal.classList.remove('open');
+      renderSeats(); saveState();
+    });
+    document.getElementById('btnMoveMyCharHere').addEventListener('click', () => {
+      const factionId = document.getElementById('seatFactionSelect').value;
+      const fColor = (FACTION_MAP[factionId] || FACTION_MAP.tang).color;
+      const p = state.players[activeCharId];
+      if (p) p.color = fColor;
+      seatModal.classList.remove('open');
+      if (currentSeatMeta && currentSeatMeta.x) moveActive(currentSeatMeta.x, currentSeatMeta.y);
+      else { renderPlayers(); saveState(); }
+    });
+    document.getElementById('btnCancelSeat').addEventListener('click', () => seatModal.classList.remove('open'));
+
+    const ctxMenu = document.getElementById('contextMenu');
+    function fillCtx(id, items, key) {
+      const box = document.getElementById(id); box.innerHTML = '';
+      const d = state.seats[currentSeatId]; if (!d[key]) d[key] = {};
+      items.forEach(it => {
+        const lbl = document.createElement('label'); lbl.className = 'ctx-item';
+        const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = !!d[key][it.name];
+        chk.onchange = () => { d[key][it.name] = chk.checked; renderSeats(); saveState(); };
+        lbl.append(chk, `${it.icon} ${it.name}`);
+        box.appendChild(lbl);
+      });
+    }
+    function openContextMenu(e, meta) {
+      currentSeatId = meta.id;
+      const d = state.seats[meta.id];
+      const fName = (FACTION_MAP[d.faction] || FACTION_MAP.tang).name.split(' ')[0];
+      document.getElementById('ctxTitle').textContent = `${meta.label} [${fName}]${d.name ? ' · ' + d.name : ''}`;
+      fillCtx('ctxMeals', MEAL_ITEMS, 'meals');
+      fillCtx('ctxSnacks', SNACK_ITEMS, 'snacks');
+      fillCtx('ctxDesserts', DESSERT_ITEMS, 'desserts');
+      const f = document.getElementById('chkFinalDone');
+      f.checked = !!d.finalDone;
+      f.onchange = () => { d.finalDone = f.checked; renderSeats(); saveState(); };
+      ctxMenu.classList.add('open');
+      ctxMenu.style.left = Math.min(window.innerWidth - 310, e.clientX) + 'px';
+      ctxMenu.style.top = Math.min(window.innerHeight - 400, e.clientY) + 'px';
+    }
+    document.getElementById('btnCtxRandomMeal').addEventListener('click', () => {
+      const pick = MEAL_ITEMS[Math.floor(Math.random() * MEAL_ITEMS.length)];
+      state.seats[currentSeatId].meals = { [pick.name]: true };
+      fillCtx('ctxMeals', MEAL_ITEMS, 'meals');
+      renderSeats(); saveState();
+    });
+    document.addEventListener('click', (e) => { if (!ctxMenu.contains(e.target)) ctxMenu.classList.remove('open'); });
+
+    document.getElementById('btnRandomAllMeals').addEventListener('click', () => {
+      seatMeta.forEach(m => {
+        if (state.seats[m.id].name) {
+          const pick = MEAL_ITEMS[Math.floor(Math.random() * MEAL_ITEMS.length)];
+          state.seats[m.id].meals = { [pick.name]: true };
+        }
+      });
+      renderSeats(); saveState();
+    });
+
+    init();
+  </script>
+</body>
+</html>
