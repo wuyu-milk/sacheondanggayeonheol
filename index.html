@@ -777,11 +777,12 @@
       lastLocalSaveAt = Date.now();
       const snapshot = JSON.stringify(state);
       try {
+        // 이전 미전송 백업이 새 스냅샷 저장 공간을 잠식하지 않도록 먼저 정리합니다.
+        localStorage.removeItem(PENDING_SAVE_KEY);
         localStorage.setItem(STORAGE_KEY, snapshot);
-        localStorage.setItem(PENDING_SAVE_KEY, snapshot);
       } catch (err) {
         console.error('브라우저 저장 실패:', err);
-        alert('브라우저 저장 공간에 기록하지 못했습니다. 이미지 파일 용량이 너무 크지 않은지 확인해 주세요.');
+        alert('브라우저 저장 공간이 부족합니다. 캐릭터/좌석 이미지를 더 작은 파일로 바꾸거나 사이트 저장 데이터를 정리해 주세요.');
         return false;
       }
       const ep = getEndpoint();
@@ -816,6 +817,9 @@
       saveQueue = task.catch(err => {
         saveFailed = true;
         console.error('좌석 정보 저장 실패:', err);
+        // 서버 전송이 실패한 경우에만 복구용 스냅샷을 별도로 보관합니다.
+        try { localStorage.setItem(PENDING_SAVE_KEY, snapshot); }
+        catch (storageErr) { console.error('복구용 로컬 백업도 실패:', storageErr); }
         return false;
       });
       return await saveQueue;
@@ -1192,11 +1196,39 @@
       btn.addEventListener('click', () => { myColorPicker.value = btn.dataset.color; });
     });
     document.getElementById('myImgUrlInput').addEventListener('input', (e) => { if (e.target.value.trim()) myTempImg = e.target.value.trim(); });
+    // 업로드 이미지를 브라우저 저장 공간에 적합한 크기로 축소합니다.
+    function readCompressedImage(file, onDone) {
+      if (!file || !file.type.startsWith('image/')) {
+        alert('이미지 파일만 선택할 수 있습니다.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => alert('이미지를 읽지 못했습니다. 다른 파일을 선택해 주세요.');
+      reader.onload = ev => {
+        const img = new Image();
+        img.onerror = () => alert('이미지 파일을 처리하지 못했습니다.');
+        img.onload = () => {
+          const maxSide = 480;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          let data = canvas.toDataURL('image/jpeg', 0.72);
+          if (data.length > 350000) data = canvas.toDataURL('image/jpeg', 0.52);
+          onDone(data);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     document.getElementById('myImgFileInput').addEventListener('change', (e) => {
       const file = e.target.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => { myTempImg = ev.target.result; };
-      reader.readAsDataURL(file);
+      readCompressedImage(file, data => { myTempImg = data; });
     });
     document.getElementById('btnSaveMyProfile').addEventListener('click', () => {
       activeCharId = myId;
@@ -1283,14 +1315,7 @@
     document.getElementById('seatImgFileInput').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        alert('이미지 파일만 선택할 수 있습니다.');
-        e.target.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = ev => { seatTempImg = ev.target.result; };
-      reader.readAsDataURL(file);
+      readCompressedImage(file, data => { seatTempImg = data; });
     });
 
     document.getElementById('btnSaveSeat').addEventListener('click', () => {
