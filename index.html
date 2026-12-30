@@ -549,7 +549,7 @@
   <div class="stage-wrapper" id="stageWrapper">
     <div id="hallMap">
       <div class="area-tag" style="top: 214px; left: 50%; transform: translateX(-50%);">
-        唐家席 · 사천당가 일자형 대연회 테이블 (25석)
+        唐家席 · 사천당가 일자형 대연회 탁자 (25석)
       </div>
       <div class="area-tag" style="top: 562px; left: 50%; transform: translateX(-50%);">
         賓客席 · 연회 손님 원탁 (10인 원탁 × 5개 = 50석)
@@ -670,7 +670,7 @@
       <div id="ctxSnacks"></div>
     </div>
     <div class="ctx-group">
-      <label class="ctx-group-head"><span>🍵 디저트</span><input type="checkbox" data-group="ctxDesserts" title="전체 선택"></label>
+      <label class="ctx-group-head"><span>🍵 후식</span><input type="checkbox" data-group="ctxDesserts" title="전체 선택"></label>
       <div id="ctxDesserts"></div>
     </div>
     <label class="ctx-final" style="display:flex; align-items:center; gap:7px; cursor:pointer;">
@@ -748,7 +748,7 @@
     const seatMeta = [];
     const tablesMeta = [];
 
-    // 당가 좌석은 직사각형의 긴 테이블 양쪽에 일렬로 배치합니다.
+    // 당가 좌석은 직사각형의 긴 탁자를 양쪽에 일렬로 배치합니다.
     tablesMeta.push({ title: '唐家席', x: 130, y: 295, width: 1000, height: 110, shape: 'long' });
     for (let i = 0; i < 25; i++) {
       const row = i < 13 ? 0 : 1;
