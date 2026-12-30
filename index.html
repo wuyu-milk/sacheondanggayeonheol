@@ -484,6 +484,30 @@
     }
     .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 14px; }
 
+    .invitation-letter {
+      position: relative;
+      width: min(590px, 92vw);
+      padding: 48px 42px 38px;
+      text-align: center;
+      color: #4b2419;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.8), transparent 65%),
+        repeating-linear-gradient(0deg, rgba(126,78,38,.035) 0, rgba(126,78,38,.035) 1px, transparent 1px, transparent 5px),
+        linear-gradient(135deg, #f5e7c7, #e8d2a6 55%, #f4e5c3);
+      border: 5px double #9a6b32;
+      box-shadow: 0 22px 70px rgba(0,0,0,.75), inset 0 0 35px rgba(120,70,30,.16);
+    }
+    .letter-seal {
+      position: absolute; top: 16px; right: 18px;
+      width: 42px; height: 42px; display: grid; place-items: center;
+      border: 2px solid #9d2922; color: #9d2922; font-size: 1.25rem;
+      font-weight: 900; transform: rotate(8deg);
+    }
+    .letter-kicker { color: #8b3827; font-size: .82rem; letter-spacing: 4px; margin-bottom: 25px; }
+    .letter-chinese { color: #49251a; font-size: clamp(1rem, 2.5vw, 1.25rem); line-height: 2.1; font-weight: 700; letter-spacing: 1px; }
+    .letter-divider { width: 70%; height: 1px; margin: 24px auto; background: linear-gradient(90deg, transparent, #9b7448, transparent); }
+    .letter-korean { color: #65402e; font-size: .9rem; line-height: 2; word-break: keep-all; }
+    .letter-enter { margin-top: 30px; padding: 10px 25px; }
     #contextMenu {
       position: fixed;
       z-index: 200;
@@ -544,6 +568,17 @@
     <span class="chat-hint" id="chatSpeakerLabel">💬 나</span>
     <input type="text" id="chatInput" placeholder="선택된 캐릭터의 대사를 입력하고 Enter를 누르세요..." />
     <button class="btn-crimson" id="btnSendChat">말하기</button>
+  </div>
+
+  <div id="welcomeModal" class="modal-backdrop open">
+    <div class="modal invitation-letter">
+      <div class="letter-seal">唐</div>
+      <div class="letter-kicker">四川唐門 · 夜宴 초대장</div>
+      <div class="letter-chinese">歲暮將至，唐門設宴相邀。<br>願與諸君把酒，共度歲末良宵。</div>
+      <div class="letter-divider"></div>
+      <p class="letter-korean">한 해의 끝이 다가와 당문에서 연회를 마련하고 초대합니다.<br>여러 귀빈과 술잔을 나누며, 세밑의 좋은 밤을 함께 보내고자 합니다.</p>
+      <button class="btn-crimson letter-enter" id="btnOpenInvitation">초대에 응하여 입장하기</button>
+    </div>
   </div>
 
   <div id="myProfileModal" class="modal-backdrop">
@@ -622,7 +657,7 @@
     <div class="ctx-title" id="ctxTitle">좌석</div>
     <div class="ctx-group">
       <div class="ctx-group-head">
-        <span>🍲 본 식사</span>
+        <span>🌿 본 식사 · 비건</span>
       </div>
       <div id="ctxMeals"></div>
     </div>
@@ -665,14 +700,10 @@
     const FACTION_MAP = Object.fromEntries(FACTIONS.map(f => [f.id, f]));
 
     const MEAL_ITEMS = [
-      { name: '험령화(귀한) 산채밥', icon: '🍚' },
-      { name: '진미 생강 물고기탕', icon: '🍲' },
-      { name: '사슴고기 감자구이', icon: '🍖' },
-      { name: '장육덮밥', icon: '🥘' },
-      { name: '남령 화향주', icon: '🍶' },
       { name: '산채 국물', icon: '🥣' },
       { name: '대추쌀죽', icon: '🍚' },
-      { name: '숲 버섯꼬치', icon: '🍄' }
+      { name: '숲버섯꼬치', icon: '🍄' },
+      { name: '나루 청매차', icon: '🍵' }
     ];
     const SNACK_ITEMS = [
       { name: '계화탕', icon: '🫖' },
@@ -684,8 +715,7 @@
     const DESSERT_ITEMS = [
       { name: '생강 꿀차', icon: '🍵' },
       { name: '고구마 맛탕', icon: '🍠' },
-      { name: '고기 만두', icon: '🥟' },
-      { name: '나루 청매차', icon: '🍵' }
+      { name: '고기 만두', icon: '🥟' }
     ];
 
     const STORAGE_KEY = 'tang_gather_state_v4';
@@ -948,10 +978,13 @@
       renderPlayers();
       refreshCharacterSelect();
       startSync();
-      if (!state.players[myId]) {
-        openFirstCharacterSetup();
-      }
+      // 초대장을 먼저 보여주고, 초대에 응하면 캐릭터 생성 단계로 이동합니다.
     }
+
+    document.getElementById('btnOpenInvitation').addEventListener('click', () => {
+      document.getElementById('welcomeModal').classList.remove('open');
+      if (!state.players[myId]) openFirstCharacterSetup();
+    });
 
     function openFirstCharacterSetup() {
       const modal = document.getElementById('myProfileModal');
@@ -1415,55 +1448,71 @@
     document.addEventListener('click', (e) => { if (!ctxMenu.contains(e.target)) ctxMenu.classList.remove('open'); });
 
 
-    // 전체 초기화: 이 브라우저의 저장 데이터와 Firebase 공유 방 데이터를 모두 초기 상태로 되돌립니다.
+    // 전체 초기화: 저장된 모든 좌석/캐릭터/식사 상태를 로컬과 공유 서버에서 제거합니다.
     document.getElementById('btnResetAll').addEventListener('click', async () => {
       const ok = confirm(
-        '정말 전체 초기화할까요?\\n\\n' +
-        '모든 좌석 배정, 착석자 이미지, 식사 체크, 캐릭터와 대화 상태가 삭제됩니다.\\n' +
-        '같은 Firebase 방을 사용하는 모든 참가자에게도 적용됩니다.'
+        '정말 연회장을 전부 초기화할까요?\\n\\n' +
+        '모든 캐릭터, 좌석 배정, 이미지, 식사 체크 및 완료 표시가 삭제됩니다.\\n' +
+        '같은 연회장에 접속한 모든 참가자에게도 적용됩니다.'
       );
       if (!ok) return;
 
-      if (syncTimer) {
-        clearInterval(syncTimer);
-        syncTimer = null;
-      }
+      const btn = document.getElementById('btnResetAll');
+      btn.disabled = true;
+      btn.textContent = '초기화 중…';
+      if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+      try { await saveQueue.catch(() => {}); } catch (_) {}
 
-      state = { seats: {}, players: {} };
-      ensureSeats();
-      state.players[myId] = {
-        name: '나', color: '#2ec4a6', img: '',
-        x: 630, y: 460, msg: '', msgAt: 0, clientId: myId
-      };
-      activeCharId = myId;
-      localStorage.removeItem(MY_DELETED_KEY);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify(state));
+      const cleanState = { seats: {}, players: {} };
+      seatMeta.forEach(m => {
+        cleanState.seats[m.id] = {
+          faction: m.group === 'guest' ? 'huashan' : 'tang',
+          ownerId: null, name: '', role: '', img: '',
+          meals: {}, snacks: {}, desserts: {}, finalDone: false
+        };
+      });
 
-      // 서버에도 빈 초기 상태를 기록해 다른 참가자의 화면도 초기화합니다.
       const ep = getEndpoint();
+      let serverOk = false;
       if (ep) {
         try {
           const response = await fetch(ep, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(state)
+            body: JSON.stringify(cleanState)
           });
-          if (!response.ok) throw new Error('Firebase 저장 실패');
-          localStorage.removeItem(PENDING_SAVE_KEY);
+          if (!response.ok) throw new Error('서버가 초기화 요청을 거부했습니다.');
+          serverOk = true;
         } catch (err) {
-          alert('이 브라우저의 데이터는 초기화했지만 서버 동기화에 실패했습니다. 연결 상태를 확인해 주세요.');
+          console.error('전체 초기화 서버 전송 실패:', err);
         }
       }
+
+      state = cleanState;
+      activeCharId = myId;
+      localStorage.removeItem(PENDING_SAVE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(MY_DELETED_KEY);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState)); }
+      catch (err) { console.error('초기화 후 로컬 저장 실패:', err); }
 
       document.getElementById('chatLog').innerHTML =
         '<div class="chat-log-item"><strong>[안내]</strong> 연회장이 전체 초기화되었습니다.</div>';
       ctxMenu.classList.remove('open');
+      document.getElementById('welcomeModal').classList.add('open');
       myModal.classList.remove('open');
       seatModal.classList.remove('open');
       renderSeats();
       renderPlayers();
       refreshCharacterSelect();
+
+      btn.disabled = false;
+      btn.textContent = '↺ 전체 초기화';
+      if (ep && !serverOk) {
+        alert('이 기기의 데이터는 초기화했지만 공유 서버 초기화에는 실패했습니다. 연결을 확인한 뒤 다시 눌러 주세요.');
+      } else {
+        alert('캐릭터, 좌석, 식사 표시를 포함한 연회장 전체가 초기화되었습니다.');
+      }
       startSync();
     });
 
