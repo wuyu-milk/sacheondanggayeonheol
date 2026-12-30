@@ -1351,7 +1351,7 @@
       currentSeatId = meta.id; currentSeatMeta = meta;
       const d = state.seats[meta.id];
       document.getElementById('seatModalTitle').textContent = `${meta.label} 지정`;
-      const isMine = !d.ownerId || d.ownerId === myId;
+      const isMine = true; // 모든 참가자가 모든 좌석을 수정할 수 있습니다.
       document.getElementById('seatFactionSelect').value = d.faction || 'tang';
       document.getElementById('seatNameInput').value = d.name || '';
       document.getElementById('seatRoleInput').value = d.role || '';
@@ -1361,12 +1361,12 @@
       const mySeat = Object.entries(state.seats).find(([id, seat]) => seat.ownerId === myId && id !== meta.id);
       const moveButton = document.getElementById('btnMoveMyCharHere');
       moveButton.textContent = mySeat ? '↔ 자리 옮김' : '선택 캐릭터 착석';
-      moveButton.disabled = !!(d.ownerId && d.ownerId !== myId);
-      moveButton.title = moveButton.disabled ? '다른 참가자가 사용 중인 자리입니다.' : '';
+      moveButton.disabled = false;
+      moveButton.title = '';
       ['seatFactionSelect','seatNameInput','seatRoleInput','seatImgUrlInput','seatImgFileInput','btnClearSeat','btnSaveSeat'].forEach(id => {
         document.getElementById(id).disabled = !isMine;
       });
-      document.getElementById('btnSaveSeat').textContent = isMine ? '저장' : '다른 참가자의 자리';
+      document.getElementById('btnSaveSeat').textContent = '저장';
       seatModal.classList.add('open');
     }
     document.getElementById('seatImgUrlInput').addEventListener('input', (e) => {
@@ -1381,10 +1381,6 @@
 
     document.getElementById('btnSaveSeat').addEventListener('click', () => {
       const d = state.seats[currentSeatId];
-      if (d.ownerId && d.ownerId !== myId) {
-        alert('이미 다른 참가자가 사용 중인 자리입니다.');
-        return;
-      }
       // 한 참가자는 한 자리만 보유할 수 있습니다. 새 자리를 저장하면 기존 자리를 비웁니다.
       Object.entries(state.seats).forEach(([id, seat]) => {
         if (id !== currentSeatId && seat.ownerId === myId) {
@@ -1402,24 +1398,16 @@
     });
     document.getElementById('btnClearSeat').addEventListener('click', () => {
       const d = state.seats[currentSeatId];
-      if (d.ownerId && d.ownerId !== myId) {
-        alert('다른 참가자의 자리는 비울 수 없습니다.');
-        return;
-      }
       state.seats[currentSeatId] = { faction: 'tang', ownerId: null, name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
       seatModal.classList.remove('open');
       renderSeats(); saveState();
     });
     document.getElementById('btnMoveMyCharHere').addEventListener('click', () => {
       const target = state.seats[currentSeatId];
-      if (target.ownerId && target.ownerId !== myId) {
-        alert('이미 다른 참가자가 사용 중인 자리입니다.');
-        return;
-      }
       const p = state.players[myId];
       if (!p) return;
 
-      // 기존 내 자리를 먼저 비워 중복 착석을 방지합니다.
+      // 내 캐릭터가 이동할 때 기존 내 자리를 비워 중복 착석을 방지합니다.
       Object.entries(state.seats).forEach(([id, seat]) => {
         if (id !== currentSeatId && seat.ownerId === myId) {
           state.seats[id] = { faction: 'tang', ownerId: null, name: '', role: '', img: '', meals: {}, snacks: {}, desserts: {}, finalDone: false };
