@@ -570,6 +570,7 @@
     <span class="chat-hint" id="chatSpeakerLabel">💬 나</span>
     <input type="text" id="chatInput" placeholder="선택된 캐릭터의 대사를 입력하고 Enter를 누르세요..." />
     <button class="btn-crimson" id="btnSendChat">말하기</button>
+    <button id="btnSaveLog">💾 로그 저장</button>
   </div>
 
   <div id="welcomeModal" class="modal-backdrop open">
@@ -801,7 +802,7 @@
     let pending = [];           // 보내는 중인 변경
     let writeQueue = Promise.resolve();
     let loaded = false;
-    let lastSeatView = '', lastPlayerView = '';
+    let lastSeatView = '', lastPlayerView = '', lastChatView = '';
 
     function setPath(root, path, value) {
       let o = root;
@@ -827,6 +828,9 @@
       Object.entries(view.players || {}).forEach(([pid, p]) => {
         if (p && p.name && (p.epoch || 0) === resetAt) state.players[pid] = p;
       });
+      state.chat = Object.values(view.chat || {}).sort((a, b) => a.at - b.at);
+      const chatView = JSON.stringify(state.chat);
+      if (chatView !== lastChatView) { lastChatView = chatView; renderChat(); }
       const seatView = JSON.stringify(state.seats), playerView = JSON.stringify(state.players);
       if (seatView !== lastSeatView) { lastSeatView = seatView; renderSeats(); }
       if (playerView !== lastPlayerView) { lastPlayerView = playerView; renderPlayers(); refreshCharacterSelect(); }
@@ -1109,14 +1113,51 @@
       const p = state.players[myId];
       if (!p) return;
       chatInput.value = '';
-      addLog(p.name || '나', text);
+      const at = Date.now();
+      write('PUT', ['chat', `${at}_${myId}`], { name: p.name || '나', text, at });
       write('PATCH', ['players', myId], { msg: text, msgAt: Date.now() });
       setTimeout(renderPlayers, 9200);
     }
-    function addLog(name, msg) {
+    function renderChat() {
+      const log = document.getElementById('chatLog');
+      log.querySelectorAll('[data-chat]').forEach(el => el.remove());
+      state.chat.forEach(c => addLog(c.name, c.text, true));
+    }
+
+    // 지금까지의 대화를 텍스트 파일로 내려받습니다.
+    document.getElementById('btnSaveLog').addEventListener('click', () => {
+      if (!state.chat || !state.chat.length) { alert('저장할 대화가 아직 없습니다.'); return; }
+      const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const rows = state.chat.map(c => `<li><time>${esc(new Date(c.at).toLocaleString('ko-KR'))}</time><b>${esc(c.name)}</b><p>${esc(c.text)}</p></li>`).join('\n');
+      const day = new Date().toLocaleDateString('sv-SE');
+      const html = `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사천당가 야연 대화록 ${day}</title>
+<style>
+body{margin:0;padding:24px 16px;background:#3a0b0b;color:#f7efe0;font-family:'Noto Serif KR',Georgia,serif}
+main{max-width:720px;margin:0 auto;background:#24100e;border:3px double #d9b25f;border-radius:12px;padding:24px}
+h1{margin:0 0 16px;text-align:center;color:#f8e3a8;font-size:1.3rem}
+ul{list-style:none;margin:0;padding:0}
+li{padding:10px 0;border-top:1px solid rgba(217,178,95,.3)}
+b{color:#f8e3a8;margin-right:8px}
+time{float:right;color:#ccb89d;font-size:.75rem}
+p{margin:4px 0 0;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+</style></head><body><main><h1>四川唐門 · 사천당가 야연 대화록</h1><ul>
+${rows}
+</ul></main></body></html>`;
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `사천당가_야연_대화록_${day}.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    function addLog(name, msg, isChat) {
       const log = document.getElementById('chatLog');
       const div = document.createElement('div');
       div.className = 'chat-log-item';
+      if (isChat) div.dataset.chat = '1';
       const who = document.createElement('strong');
       who.textContent = `${name}: `;
       div.append(who, msg);
@@ -1323,7 +1364,7 @@
     document.getElementById('btnResetAll').addEventListener('click', async () => {
       const ok = confirm(
         '정말 연회장을 전부 초기화할까요?\n\n' +
-        '모든 캐릭터, 좌석 배정, 이미지, 식사 체크 및 완료 표시가 삭제됩니다.\n' +
+        '모든 캐릭터, 좌석 배정, 이미지, 식사 체크, 완료 표시 및 채팅 로그가 삭제됩니다.\n' +
         '같은 연회장에 접속한 모든 참가자에게도 적용됩니다.'
       );
       if (!ok) return;
