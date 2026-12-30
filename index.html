@@ -517,7 +517,6 @@
       <select id="ctrlCharacterSelect" title="이동/대사 조종 캐릭터"></select>
       
       <button class="btn-jade" id="btnMyProfile">👤 캐릭터 설정</button>
-      <button class="btn-crimson" id="btnRandomAllMeals">🎲 전체 음식 랜덤 배정</button>
     </div>
   </header>
 
@@ -614,7 +613,6 @@
     <div class="ctx-group">
       <div class="ctx-group-head">
         <span>🍲 본 식사</span>
-        <button type="button" id="btnCtxRandomMeal" style="padding:2px 6px; font-size:0.68rem;">랜덤</button>
       </div>
       <div id="ctxMeals"></div>
     </div>
@@ -661,7 +659,10 @@
       { name: '진미 생강 물고기탕', icon: '🍲' },
       { name: '사슴고기 감자구이', icon: '🍖' },
       { name: '장육덮밥', icon: '🥘' },
-      { name: '남령 화향주', icon: '🍶' }
+      { name: '남령 화향주', icon: '🍶' },
+      { name: '산채 국물', icon: '🥣' },
+      { name: '대추쌀죽', icon: '🍚' },
+      { name: '숲 버섯꼬치', icon: '🍄' }
     ];
     const SNACK_ITEMS = [
       { name: '계화탕', icon: '🫖' },
@@ -673,14 +674,18 @@
     const DESSERT_ITEMS = [
       { name: '생강 꿀차', icon: '🍵' },
       { name: '고구마 맛탕', icon: '🍠' },
-      { name: '고기 만두', icon: '🥟' }
+      { name: '고기 만두', icon: '🥟' },
+      { name: '나루 청매차', icon: '🍵' }
     ];
 
     const STORAGE_KEY = 'tang_gather_state_v4';
     const MY_ID_KEY = 'tang_gather_myid_v1';
 
-    const myId = localStorage.getItem(MY_ID_KEY) || ('p_' + Math.random().toString(36).slice(2, 9));
-    localStorage.setItem(MY_ID_KEY, myId);
+    let myId = localStorage.getItem(MY_ID_KEY);
+    if (!myId) {
+      myId = 'p_' + Math.random().toString(36).slice(2, 12);
+      localStorage.setItem(MY_ID_KEY, myId);
+    }
 
     let activeCharId = myId;
     let state = { seats: {}, players: {} };
@@ -767,13 +772,23 @@
         const data = await res.json();
         if (data && typeof data === 'object') {
           const myLocal = state.players[myId];
+          const serverHasMyPlayer = !!(data.players && data.players[myId]);
           state.seats = data.seats || state.seats;
-          state.players = data.players || {};
-          if (myLocal) state.players[myId] = myLocal;
+          state.players = { ...(data.players || {}) };
+          if (myLocal) state.players[myId] = { ...state.players[myId], ...myLocal, clientId: myId };
+          // 동일 브라우저 식별자로 중복 저장된 플레이어 레코드가 있으면 하나로 정리합니다.
+          Object.keys(state.players).forEach(pid => {
+            const player = state.players[pid];
+            if (pid !== myId && player?.clientId === myId) delete state.players[pid];
+          });
+          // 내 브라우저 ID에 연결된 레거시 중복 레코드도 하나만 남깁니다.
+          if (state.players[myId]) state.players[myId].clientId = myId;
           ensureSeats();
           renderSeats();
           renderPlayers();
           refreshCharacterSelect();
+          // 서버에 아직 이 브라우저의 플레이어가 없으면 병합된 상태를 최초 1회 등록합니다.
+          if (!serverHasMyPlayer && myLocal) saveState();
         }
       } catch {}
     }
@@ -797,7 +812,11 @@
         }
       } catch {}
       if (!state.players[myId]) {
-        state.players[myId] = { name: '나', color: '#2ec4a6', img: '', x: 630, y: 460, msg: '', msgAt: 0 };
+        state.players[myId] = { name: '나', color: '#2ec4a6', img: '', x: 630, y: 460, msg: '', msgAt: 0, clientId: myId };
+        // 첫 접속 시에도 브라우저 ID와 플레이어를 즉시 저장해 새로고침 중 재생성을 방지합니다.
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } else {
+        state.players[myId].clientId = myId;
       }
       if (!state.players[activeCharId]) activeCharId = myId;
       ensureSeats();
@@ -1167,23 +1186,9 @@
       ctxMenu.style.left = Math.min(window.innerWidth - 310, e.clientX) + 'px';
       ctxMenu.style.top = Math.min(window.innerHeight - 400, e.clientY) + 'px';
     }
-    document.getElementById('btnCtxRandomMeal').addEventListener('click', () => {
-      const pick = MEAL_ITEMS[Math.floor(Math.random() * MEAL_ITEMS.length)];
-      state.seats[currentSeatId].meals = { [pick.name]: true };
-      fillCtx('ctxMeals', MEAL_ITEMS, 'meals');
-      renderSeats(); saveState();
-    });
     document.addEventListener('click', (e) => { if (!ctxMenu.contains(e.target)) ctxMenu.classList.remove('open'); });
 
-    document.getElementById('btnRandomAllMeals').addEventListener('click', () => {
-      seatMeta.forEach(m => {
-        if (state.seats[m.id].name) {
-          const pick = MEAL_ITEMS[Math.floor(Math.random() * MEAL_ITEMS.length)];
-          state.seats[m.id].meals = { [pick.name]: true };
-        }
-      });
-      renderSeats(); saveState();
-    });
+
 
     init();
   </script>
