@@ -554,6 +554,10 @@
         <input type="text" id="myNameInput" placeholder="예: 당소소" />
       </div>
       <div class="form-group">
+        <label>소속 문파 / 세가</label>
+        <select id="myFactionSelect"></select>
+      </div>
+      <div class="form-group">
         <label>캐릭터 테두리 색상</label>
         <div class="color-row">
           <input type="color" id="myColorPicker" value="#2ec4a6" style="width:44px; height:32px; border:none; background:none; cursor:pointer;" />
@@ -764,7 +768,7 @@
       return `${dbUrl}/${room}.json`;
     }
 
-    // 저장 요청을 한 줄로 처리해 늦게 끝난 이전 PUT이 최신 좌석 정보를 덮지 않게 합니다.
+    // 저장은 로컬 백업과 Firebase 서버 저장을 함께 수행합니다.
     let lastLocalSaveAt = 0;
     let saveQueue = Promise.resolve();
     let saveFailed = false;
@@ -772,31 +776,49 @@
     async function saveState() {
       lastLocalSaveAt = Date.now();
       const snapshot = JSON.stringify(state);
-      localStorage.setItem(STORAGE_KEY, snapshot);
-      // 새로고침/탭 종료로 서버 전송이 중단돼도 다음 접속 때 재전송할 수 있도록 보관합니다.
-      localStorage.setItem(PENDING_SAVE_KEY, snapshot);
+      try {
+        localStorage.setItem(STORAGE_KEY, snapshot);
+        localStorage.setItem(PENDING_SAVE_KEY, snapshot);
+      } catch (err) {
+        console.error('브라우저 저장 실패:', err);
+        alert('브라우저 저장 공간에 기록하지 못했습니다. 이미지 파일 용량이 너무 크지 않은지 확인해 주세요.');
+        return false;
+      }
       const ep = getEndpoint();
-      if (!ep) return;
+      if (!ep) {
+        saveFailed = true;
+        alert('Firebase 주소가 설정되지 않아 다른 새로고침/기기에는 저장되지 않습니다.');
+        return false;
+      }
 
-      saveQueue = saveQueue.catch(() => {}).then(async () => {
-        const pending = localStorage.getItem(PENDING_SAVE_KEY);
-        const body = pending || snapshot;
+      const task = saveQueue.catch(() => {}).then(async () => {
+        // 큐가 실행될 때 가장 최신 스냅샷을 전송합니다.
+        const body = localStorage.getItem(PENDING_SAVE_KEY) || snapshot;
         const res = await fetch(ep, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body
         });
-        if (!res.ok) throw new Error(`서버 저장 실패: ${res.status}`);
+        if (!res.ok) throw new Error(`Firebase 응답 ${res.status}`);
+        const verify = await fetch(ep);
+        if (!verify.ok) throw new Error(`저장 확인 응답 ${verify.status}`);
+        const remote = await verify.json();
+        const expected = JSON.parse(body);
+        if (!remote || !remote.seats || Object.keys(expected.seats || {}).some(id =>
+          expected.seats[id]?.ownerId && remote.seats[id]?.ownerId !== expected.seats[id].ownerId
+        )) throw new Error('서버 저장 내용 확인에 실패했습니다.');
         if (localStorage.getItem(PENDING_SAVE_KEY) === body) {
           localStorage.removeItem(PENDING_SAVE_KEY);
         }
         saveFailed = false;
-        lastLocalSaveAt = Date.now();
-      }).catch(err => {
+        return true;
+      });
+      saveQueue = task.catch(err => {
         saveFailed = true;
         console.error('좌석 정보 저장 실패:', err);
+        return false;
       });
-      return saveQueue;
+      return await saveQueue;
     }
 
     async function flushPendingSave() {
@@ -809,59 +831,58 @@
           headers: { 'Content-Type': 'application/json' },
           body: pending
         });
-        if (!res.ok) throw new Error(`서버 저장 실패: ${res.status}`);
+        if (!res.ok) throw new Error(`Firebase 응답 ${res.status}`);
+        const verify = await fetch(ep);
+        if (!verify.ok) throw new Error(`저장 확인 응답 ${verify.status}`);
+        const remote = await verify.json();
+        const expected = JSON.parse(pending);
+        if (!remote || !remote.seats || Object.keys(expected.seats || {}).some(id =>
+          expected.seats[id]?.ownerId && remote.seats[id]?.ownerId !== expected.seats[id].ownerId
+        )) throw new Error('서버 저장 내용 확인에 실패했습니다.');
         if (localStorage.getItem(PENDING_SAVE_KEY) === pending) {
           localStorage.removeItem(PENDING_SAVE_KEY);
         }
         saveFailed = false;
-        lastLocalSaveAt = Date.now();
         return true;
       } catch (err) {
         saveFailed = true;
         console.error('새로고침 후 저장 복구 실패:', err);
+        alert('좌석 정보를 서버에 저장하지 못했습니다. Firebase 연결 또는 보안 규칙을 확인해 주세요. 자세한 내용은 개발자 콘솔을 확인해 주세요.');
         return false;
       }
     }
 
     async function loadFromServer() {
       const ep = getEndpoint();
-      if (!ep) return;
-      // 저장 실패 또는 로컬 변경 직후에는 서버의 오래된 전체 스냅샷을 적용하지 않습니다.
-      if (saveFailed || Date.now() - lastLocalSaveAt < 15000) return;
+      if (!ep || saveFailed) return;
+      if (Date.now() - lastLocalSaveAt < 20000) return;
       const requestStartedAt = Date.now();
       try {
         const res = await fetch(ep);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`Firebase 읽기 응답 ${res.status}`);
         const data = await res.json();
-        // 서버 응답을 기다리는 사이 로컬에서 수정했다면 해당 응답은 폐기합니다.
         if (saveFailed || lastLocalSaveAt > requestStartedAt ||
-            Date.now() - lastLocalSaveAt < 15000) return;
+            Date.now() - lastLocalSaveAt < 20000) return;
         if (data && typeof data === 'object') {
           const myLocal = state.players[myId];
-          const serverHasMyPlayer = !!(data.players && data.players[myId]);
           const localSeats = { ...state.seats };
-          state.seats = { ...(data.seats || {}) };
-          // 이전 버전에서 로컬에는 남았지만 서버 저장 전에 새로고침된 좌석 배정을 복구합니다.
-          let recoveredLocalSeat = false;
+          const mergedSeats = { ...(data.seats || {}) };
+          let mergedLocal = false;
+          // 이 브라우저에서 배정된 좌석은 서버 응답이 빈 값이어도 유지합니다.
           Object.entries(localSeats).forEach(([seatId, localSeat]) => {
-            if (localSeat && localSeat.ownerId && (!state.seats[seatId] || !state.seats[seatId].ownerId)) {
-              state.seats[seatId] = localSeat;
-              recoveredLocalSeat = true;
+            if (localSeat?.ownerId && (!mergedSeats[seatId]?.ownerId ||
+                mergedSeats[seatId].ownerId === localSeat.ownerId)) {
+              mergedSeats[seatId] = localSeat;
+              mergedLocal = true;
             }
           });
+          state.seats = mergedSeats;
           state.players = { ...(data.players || {}) };
-          if (localStorage.getItem(MY_DELETED_KEY) === '1') {
-            delete state.players[myId];
-            Object.keys(state.players).forEach(pid => {
-              if (state.players[pid]?.clientId === myId) delete state.players[pid];
-            });
-          } else if (myLocal) {
+          if (localStorage.getItem(MY_DELETED_KEY) !== '1' && myLocal) {
             state.players[myId] = { ...state.players[myId], ...myLocal, clientId: myId };
           }
-          // 동일 브라우저 식별자로 중복 저장된 플레이어 레코드가 있으면 하나로 정리합니다.
           Object.keys(state.players).forEach(pid => {
-            const player = state.players[pid];
-            if (pid !== myId && player?.clientId === myId) delete state.players[pid];
+            if (pid !== myId && state.players[pid]?.clientId === myId) delete state.players[pid];
           });
           if (state.players[myId]) state.players[myId].clientId = myId;
           ensureSeats();
@@ -869,27 +890,42 @@
           renderSeats();
           renderPlayers();
           refreshCharacterSelect();
-          if (recoveredLocalSeat || (!serverHasMyPlayer && myLocal)) saveState();
+          if (mergedLocal) await saveState();
         }
       } catch (err) {
         console.error('서버 동기화 실패:', err);
       }
     }
 
+    // 탭을 닫거나 새로고침할 때 마지막 스냅샷 전송을 한 번 더 시도합니다.
+    window.addEventListener('pagehide', () => {
+      const pending = localStorage.getItem(PENDING_SAVE_KEY);
+      const ep = getEndpoint();
+      if (pending && ep) {
+        fetch(ep, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: pending,
+          keepalive: true
+        }).catch(() => {});
+      }
+    });
+
     function startSync() {
       if (syncTimer) clearInterval(syncTimer);
       if (getEndpoint()) {
-        // 서버를 읽기 전에 전송 대기 중인 로컬 저장부터 복구합니다.
         (async () => {
           const flushed = await flushPendingSave();
           if (flushed) await loadFromServer();
-          syncTimer = setInterval(loadFromServer, 2200);
+          syncTimer = setInterval(loadFromServer, 3000);
         })();
       }
     }
 
     function init() {
       buildFactionSelect();
+      const myFactionSelect = document.getElementById('myFactionSelect');
+      myFactionSelect.innerHTML = document.getElementById('seatFactionSelect').innerHTML;
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
@@ -898,10 +934,7 @@
           state.players = parsed.players || {};
         }
       } catch {}
-      if (!state.players[myId] && localStorage.getItem(MY_DELETED_KEY) !== '1') {
-        state.players[myId] = { name: '나', color: '#2ec4a6', img: '', x: 630, y: 460, msg: '', msgAt: 0, clientId: myId };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } else if (state.players[myId]) {
+      if (state.players[myId]) {
         state.players[myId].clientId = myId;
       }
       if (!state.players[activeCharId]) activeCharId = myId;
@@ -911,6 +944,23 @@
       renderPlayers();
       refreshCharacterSelect();
       startSync();
+      if (!state.players[myId]) {
+        openFirstCharacterSetup();
+      }
+    }
+
+    function openFirstCharacterSetup() {
+      const modal = document.getElementById('myProfileModal');
+      document.getElementById('profileModalTitle').textContent = '입장 전 캐릭터 만들기';
+      document.getElementById('myNameInput').value = '';
+      document.getElementById('myFactionSelect').value = 'tang';
+      document.getElementById('myColorPicker').value = '#2ec4a6';
+      document.getElementById('myImgUrlInput').value = '';
+      document.getElementById('myImgFileInput').value = '';
+      myTempImg = '';
+      document.getElementById('btnDeleteCharacter').style.display = 'none';
+      document.getElementById('btnCancelMyProfile').style.display = 'none';
+      modal.classList.add('open');
     }
 
     function refreshCharacterSelect() {
@@ -1130,7 +1180,9 @@
       }
       document.getElementById('profileModalTitle').textContent = `${p.name || '캐릭터'} 설정`;
       document.getElementById('myNameInput').value = p.name || '';
+      document.getElementById('myFactionSelect').value = p.faction || 'tang';
       myColorPicker.value = p.color || '#2ec4a6';
+      document.getElementById('btnCancelMyProfile').style.display = 'inline-block';
       document.getElementById('myImgUrlInput').value = (p.img && p.img.startsWith('http')) ? p.img : '';
       myTempImg = p.img || '';
       document.getElementById('btnDeleteCharacter').style.display = 'inline-block';
@@ -1148,14 +1200,27 @@
     });
     document.getElementById('btnSaveMyProfile').addEventListener('click', () => {
       activeCharId = myId;
-      const p = state.players[myId];
-      if (!p) return;
-      p.name = document.getElementById('myNameInput').value.trim() || '나';
-      p.color = myColorPicker.value;
+      const name = document.getElementById('myNameInput').value.trim();
+      if (!name) {
+        alert('캐릭터 이름을 입력해 주세요.');
+        document.getElementById('myNameInput').focus();
+        return;
+      }
+      const faction = document.getElementById('myFactionSelect').value || 'tang';
+      const fColor = (FACTION_MAP[faction] || FACTION_MAP.tang).color;
+      const p = state.players[myId] || { x: 630, y: 460, msg: '', msgAt: 0 };
+      p.name = name;
+      p.faction = faction;
+      p.color = fColor || myColorPicker.value;
       p.img = myTempImg || '';
+      p.clientId = myId;
+      state.players[myId] = p;
+      localStorage.removeItem(MY_DELETED_KEY);
       myModal.classList.remove('open');
+      document.getElementById('btnCancelMyProfile').style.display = 'inline-block';
       refreshCharacterSelect();
-      renderPlayers(); saveState();
+      renderPlayers();
+      saveState().then(ok => { if (!ok) alert('캐릭터는 이 브라우저에 저장됐지만 서버 공유 저장은 실패했습니다.'); });
     });
     document.getElementById('btnDeleteCharacter').addEventListener('click', async () => {
       if (!state.players[myId]) return;
@@ -1193,6 +1258,7 @@
       currentSeatId = meta.id; currentSeatMeta = meta;
       const d = state.seats[meta.id];
       document.getElementById('seatModalTitle').textContent = `${meta.label} 지정`;
+      const isMine = !d.ownerId || d.ownerId === myId;
       document.getElementById('seatFactionSelect').value = d.faction || 'tang';
       document.getElementById('seatNameInput').value = d.name || '';
       document.getElementById('seatRoleInput').value = d.role || '';
@@ -1204,6 +1270,10 @@
       moveButton.textContent = mySeat ? '↔ 자리 옮김' : '선택 캐릭터 착석';
       moveButton.disabled = !!(d.ownerId && d.ownerId !== myId);
       moveButton.title = moveButton.disabled ? '다른 참가자가 사용 중인 자리입니다.' : '';
+      ['seatFactionSelect','seatNameInput','seatRoleInput','seatImgUrlInput','seatImgFileInput','btnClearSeat','btnSaveSeat'].forEach(id => {
+        document.getElementById(id).disabled = !isMine;
+      });
+      document.getElementById('btnSaveSeat').textContent = isMine ? '저장' : '다른 참가자의 자리';
       seatModal.classList.add('open');
     }
     document.getElementById('seatImgUrlInput').addEventListener('input', (e) => {
@@ -1241,7 +1311,8 @@
       d.role = document.getElementById('seatRoleInput').value.trim();
       d.img = seatTempImg || document.getElementById('seatImgUrlInput').value.trim();
       seatModal.classList.remove('open');
-      renderSeats(); saveState();
+      renderSeats();
+      saveState().then(ok => { if (!ok) alert('좌석 배정은 화면에 반영됐지만 서버 저장은 실패했습니다.'); });
     });
     document.getElementById('btnClearSeat').addEventListener('click', () => {
       const d = state.seats[currentSeatId];
