@@ -687,6 +687,7 @@
     const STORAGE_KEY = 'tang_gather_state_v4';
     const MY_ID_KEY = 'tang_gather_myid_v1';
     const MY_DELETED_KEY = 'tang_gather_my_deleted_v1';
+    const PENDING_SAVE_KEY = 'tang_gather_pending_save_v1';
 
     let myId = localStorage.getItem(MY_ID_KEY);
     if (!myId) {
@@ -770,19 +771,25 @@
 
     async function saveState() {
       lastLocalSaveAt = Date.now();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const snapshot = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, snapshot);
+      // 새로고침/탭 종료로 서버 전송이 중단돼도 다음 접속 때 재전송할 수 있도록 보관합니다.
+      localStorage.setItem(PENDING_SAVE_KEY, snapshot);
       const ep = getEndpoint();
       if (!ep) return;
 
-      // 호출 시점의 스냅샷을 저장 큐에 넣고, 이전 저장이 끝난 뒤 실행합니다.
-      const snapshot = JSON.stringify(state);
       saveQueue = saveQueue.catch(() => {}).then(async () => {
+        const pending = localStorage.getItem(PENDING_SAVE_KEY);
+        const body = pending || snapshot;
         const res = await fetch(ep, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: snapshot
+          body
         });
         if (!res.ok) throw new Error(`서버 저장 실패: ${res.status}`);
+        if (localStorage.getItem(PENDING_SAVE_KEY) === body) {
+          localStorage.removeItem(PENDING_SAVE_KEY);
+        }
         saveFailed = false;
         lastLocalSaveAt = Date.now();
       }).catch(err => {
@@ -790,6 +797,30 @@
         console.error('좌석 정보 저장 실패:', err);
       });
       return saveQueue;
+    }
+
+    async function flushPendingSave() {
+      const ep = getEndpoint();
+      const pending = localStorage.getItem(PENDING_SAVE_KEY);
+      if (!ep || !pending) return !pending;
+      try {
+        const res = await fetch(ep, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: pending
+        });
+        if (!res.ok) throw new Error(`서버 저장 실패: ${res.status}`);
+        if (localStorage.getItem(PENDING_SAVE_KEY) === pending) {
+          localStorage.removeItem(PENDING_SAVE_KEY);
+        }
+        saveFailed = false;
+        lastLocalSaveAt = Date.now();
+        return true;
+      } catch (err) {
+        saveFailed = true;
+        console.error('새로고침 후 저장 복구 실패:', err);
+        return false;
+      }
     }
 
     async function loadFromServer() {
@@ -808,7 +839,16 @@
         if (data && typeof data === 'object') {
           const myLocal = state.players[myId];
           const serverHasMyPlayer = !!(data.players && data.players[myId]);
-          state.seats = data.seats || state.seats;
+          const localSeats = { ...state.seats };
+          state.seats = { ...(data.seats || {}) };
+          // 이전 버전에서 로컬에는 남았지만 서버 저장 전에 새로고침된 좌석 배정을 복구합니다.
+          let recoveredLocalSeat = false;
+          Object.entries(localSeats).forEach(([seatId, localSeat]) => {
+            if (localSeat && localSeat.ownerId && (!state.seats[seatId] || !state.seats[seatId].ownerId)) {
+              state.seats[seatId] = localSeat;
+              recoveredLocalSeat = true;
+            }
+          });
           state.players = { ...(data.players || {}) };
           if (localStorage.getItem(MY_DELETED_KEY) === '1') {
             delete state.players[myId];
@@ -829,7 +869,7 @@
           renderSeats();
           renderPlayers();
           refreshCharacterSelect();
-          if (!serverHasMyPlayer && myLocal) saveState();
+          if (recoveredLocalSeat || (!serverHasMyPlayer && myLocal)) saveState();
         }
       } catch (err) {
         console.error('서버 동기화 실패:', err);
@@ -839,8 +879,12 @@
     function startSync() {
       if (syncTimer) clearInterval(syncTimer);
       if (getEndpoint()) {
-        loadFromServer();
-        syncTimer = setInterval(loadFromServer, 2200);
+        // 서버를 읽기 전에 전송 대기 중인 로컬 저장부터 복구합니다.
+        (async () => {
+          const flushed = await flushPendingSave();
+          if (flushed) await loadFromServer();
+          syncTimer = setInterval(loadFromServer, 2200);
+        })();
       }
     }
 
@@ -1298,6 +1342,7 @@
       activeCharId = myId;
       localStorage.removeItem(MY_DELETED_KEY);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify(state));
 
       // 서버에도 빈 초기 상태를 기록해 다른 참가자의 화면도 초기화합니다.
       const ep = getEndpoint();
@@ -1309,6 +1354,7 @@
             body: JSON.stringify(state)
           });
           if (!response.ok) throw new Error('Firebase 저장 실패');
+          localStorage.removeItem(PENDING_SAVE_KEY);
         } catch (err) {
           alert('이 브라우저의 데이터는 초기화했지만 서버 동기화에 실패했습니다. 연결 상태를 확인해 주세요.');
         }
